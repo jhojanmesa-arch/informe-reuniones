@@ -102,7 +102,7 @@ td.num{text-align:right;font-family:var(--f-num)}
   </div>
 
   <div class="revisar" id="revisar" hidden>
-    <div class="trabajando" id="trabajando" hidden>Contando con IA… (puede tardar hasta 1 minuto)</div>
+    <div class="trabajando" id="trabajando" hidden>Contando con Gemini… (puede tardar unos segundos)</div>
     <div id="revCuerpo">
       <p>En esta foto: <span class="big" id="revN">0</span> unidades</p>
       <p class="alerta" id="revAlerta" hidden></p>
@@ -143,7 +143,10 @@ td.num{text-align:right;font-family:var(--f-num)}
     <div class="grid">
       <label class="field"><span>Dirección del servidor (/exec)</span><input type="text" id="api" placeholder="https://script.google.com/macros/s/…/exec"></label>
       <label class="field"><span>Clave (si el servidor tiene una)</span><input type="text" id="clave" autocomplete="off"></label>
+      <label class="field"><span>Llave de Gemini (la de Google AI Studio)</span><input type="password" id="gemKey" autocomplete="off" placeholder="AIza…"></label>
+      <label class="field"><span>Modelo de Gemini</span><input type="text" id="gemModel" autocomplete="off" placeholder="gemini-2.5-flash"></label>
     </div>
+    <p class="punto-ayuda" id="gemEstado"></p>
   </details>
 
   <details>
@@ -222,13 +225,73 @@ $("fileFoto").onchange = async e => {
     const im = await leerArchivo(f);
     // 2000 px en el lado largo: suficiente detalle para separar unidades pegadas, sin mandar la foto completa
     const env = achicar(im, 2000, 0.85);
-    const r = await post({ accion:"contarIA", referencia:ref, foto:env.url, ancho:env.c.width, alto:env.c.height, ejemplo: ejemploDe(ref) || "" });
+    let r;
+    if(gemKey()) r = await contarGemini(env, ref, ejemploDe(ref));
+    else r = await post({ accion:"contarIA", referencia:ref, foto:env.url, ancho:env.c.width, alto:env.c.height, ejemplo: ejemploDe(ref) || "" });
     revisar(env.c, r.puntos || [], r.dudas || "");
   }catch(err){
     $("revisar").hidden = true;
-    msg(err.message === "sin-servidor" ? "Para contar con IA hace falta el servidor: pon su dirección en Ajustes." : "No se pudo contar: " + err.message, true);
+    msg(err.message === "sin-servidor" ? "Para contar hace falta la llave de Gemini: ponla en Ajustes." : "No se pudo contar: " + err.message, true);
   }
 };
+
+/* ---------- Gemini (desde el celular) ---------- */
+// la llave puede venir de Ajustes o, si no hay, de la que ya está guardada en el Informe de Reuniones (mismo sitio)
+function gemKey(){
+  const k = $("gemKey").value.trim(); if(k) return k;
+  try{ const c = JSON.parse(localStorage.getItem("ir_config") || "{}"); return String(c.geminiKey || "").trim(); }catch(e){ return ""; }
+}
+function gemModelo(){ return $("gemModel").value.trim() || "gemini-2.5-flash"; }
+const b64 = url => String(url).replace(/^data:image\/\w+;base64,/, "");
+// Gemini marca puntos como [y, x] de 0 a 1000 (su forma propia de señalar objetos); aquí se pasan a pixeles
+async function contarGemini(env, ref, ejemplo){
+  const W = env.c.width, H = env.c.height;
+  const texto =
+`Conteo de inventario en una bodega de maquillaje. La PRIMERA imagen es una foto, tomada desde arriba, de un puñado de unidades de la referencia "${ref}" regadas sobre una superficie (una caja, una hoja o una mesa).${ejemplo ? ' La SEGUNDA imagen muestra cómo se ve UNA unidad de ese producto: es solo de ejemplo, no la cuentes.' : ''}
+
+Señala con un punto el centro de CADA unidad del producto en la primera imagen.
+- Un punto por unidad, aunque esté pegada o tocando a otras. Fíjate en las tapas y los cuerpos para separar las que están juntas.
+- Incluye las que estén cortadas por el borde de la foto o parcialmente tapadas, si se ve que son una unidad.
+- NO señales la caja, el papel, la cinta, reflejos, sombras ni objetos que no sean este producto.
+- Cada punto es [y, x] normalizado de 0 a 1000.
+- En "dudas" escribe, corto y en español, si hay unidades encimadas o algo que no puedas distinguir; si no, déjalo vacío.
+Es para el inventario oficial: revisa dos veces antes de responder, no omitas ni repitas unidades.`;
+  const partes = [{ inline_data:{ mime_type:"image/jpeg", data:b64(env.url) } }];
+  if(ejemplo) partes.push({ inline_data:{ mime_type:"image/jpeg", data:b64(ejemplo) } });
+  partes.push({ text:texto });
+  const cuerpo = {
+    contents:[{ parts:partes }],
+    generationConfig:{
+      temperature:0, responseMimeType:"application/json",
+      responseSchema:{ type:"OBJECT", properties:{
+        unidades:{ type:"ARRAY", items:{ type:"OBJECT", properties:{ point:{ type:"ARRAY", items:{ type:"INTEGER" } } }, required:["point"] } },
+        dudas:{ type:"STRING" } }, required:["unidades","dudas"] }
+    }
+  };
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModelo())}:generateContent`,
+    { method:"POST", headers:{ "Content-Type":"application/json", "x-goog-api-key":gemKey() }, body:JSON.stringify(cuerpo) });
+  if(!res.ok){
+    const t = (await res.text()).slice(0, 200);
+    if(res.status === 400 && /API key/i.test(t)) throw new Error("la llave de Gemini no sirve. Revísala en Ajustes.");
+    if(res.status === 404) throw new Error(`el modelo "${gemModelo()}" no existe. Prueba con gemini-2.5-flash.`);
+    if(res.status === 429) throw new Error("Gemini dice que se pasó el límite de uso. Espera un minuto y vuelve a tomar la foto.");
+    throw new Error("Gemini " + res.status + ": " + t);
+  }
+  const j = await res.json();
+  const txt = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+  if(!txt.trim()) throw new Error("Gemini no devolvió respuesta. Toma otra foto.");
+  let d; try{ d = JSON.parse(txt); }catch(e){ const m = txt.match(/\{[\s\S]*\}/); d = m ? JSON.parse(m[0]) : null; }
+  if(!d) throw new Error("no entendí la respuesta de Gemini. Toma otra foto.");
+  const puntos = (d.unidades || []).map(u => u && u.point).filter(p => Array.isArray(p) && p.length >= 2)
+    .map(([y, x]) => [Math.round(x/1000*W), Math.round(y/1000*H)]);
+  return { puntos, dudas: String(d.dudas || "").slice(0, 300) };
+}
+function pintarGem(){
+  const propia = $("gemKey").value.trim(), k = gemKey();
+  $("gemEstado").innerHTML = propia ? 'Usando la llave de Gemini de este celular ✓'
+    : k ? 'Usando la llave de Gemini guardada en el Informe de Reuniones ✓'
+    : '<b class="n">Falta la llave de Gemini</b> para contar.';
+}
 function revisar(foto, puntos, dudas){
   const W = foto.width, H = foto.height;
   // puntos fuera de la foto (no debería pasar) se descartan
@@ -408,10 +471,10 @@ async function checkServer(){
     const r = await fetch(url + (url.includes("?")?"&":"?") + "ping=1"); const j = await r.json();
     const v = parseFloat(j.version) || 0;
     P.ia = !!j.ia;
+    // el servidor guarda los conteos; contar lo hace Gemini desde el celular
     el.innerHTML = !j.ok ? 'Servidor: <b class="bad">responde con error</b>'
-      : v < 1.3 ? 'Servidor: <b class="warn">conectado, sin IA (hay que actualizarlo)</b>'
-      : !j.ia ? 'Servidor: <b class="warn">conectado, falta la clave de IA</b>'
-      : 'Servidor: <b class="ok">conectado con IA</b>';
+      : v < 1.2 ? 'Servidor: <b class="ok">conectado</b> <b class="warn">(sin guardar fotos: actualízalo)</b>'
+      : 'Servidor: <b class="ok">conectado</b>';
     if(j.ok) reintentar();
   }catch(e){ el.innerHTML = 'Servidor: <b class="bad">sin conexión</b>'; }
 }
@@ -425,7 +488,10 @@ const API_POR_DEFECTO = "";
 $("api").value = ls.get("ci-api", "") || API_POR_DEFECTO;
 $("clave").value = ls.get("ci-clave", "");
 $("persona").value = ls.get("ci-persona", "");
-fillLists(); renderHist(); render(); pintarTam(); checkServer();
+$("gemKey").value = ls.get("cf-gemkey", ""); $("gemModel").value = ls.get("cf-gemmodel", "");
+$("gemKey").onchange = () => { ls.set("cf-gemkey", $("gemKey").value.trim()); pintarGem(); };
+$("gemModel").onchange = () => ls.set("cf-gemmodel", $("gemModel").value.trim());
+fillLists(); renderHist(); render(); pintarTam(); pintarGem(); checkServer();
 </script>
 </body>
 </html>
