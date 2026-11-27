@@ -63,6 +63,12 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
 td.num{text-align:right;font-family:var(--f-num)}
 .st-ok{color:var(--ok)} .st-pend{color:var(--warn)}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.foto{display:flex;gap:12px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.foto canvas{width:96px;height:96px;flex:none;border-radius:8px;border:1.5px dashed var(--line);background:var(--bg)}
+.foto canvas.has{border:2px solid var(--ok)}
+.foto-txt{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:.88rem}
+.foto-txt span{color:var(--muted)}
+.foto-txt b.ok{color:var(--ok)}
 </style>
 </head>
 <body>
@@ -76,7 +82,6 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
     <div class="fields">
       <label class="field"><span>Quién cuenta</span><input type="text" id="persona" autocomplete="name" placeholder="Tu nombre"></label>
       <label class="field"><span>Referencia</span><input type="text" id="referencia" class="big" list="refs" placeholder="Ej. CORR-T2" autocomplete="off"></label>
-      <label class="field"><span>Ubicación</span><input type="text" id="ubicacion" class="big" list="ubis" placeholder="Ej. E3-04" autocomplete="off"></label>
       <div class="field"><span>Montaje</span>
         <div class="seg" role="group" aria-label="Montaje">
           <button type="button" id="mRampa" aria-pressed="true">Rampa</button>
@@ -84,7 +89,19 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
         </div>
       </div>
     </div>
-    <datalist id="refs"></datalist><datalist id="ubis"></datalist>
+    <datalist id="refs"></datalist>
+    <div class="foto">
+      <canvas id="fotoThumb" width="96" height="96" aria-label="Foto del producto"></canvas>
+      <div class="foto-txt">
+        <b id="fotoTitulo">Foto del producto</b>
+        <span id="fotoAyuda">Tómale foto a UNA unidad para que el sistema sepa qué contar. Lo que no se parezca va a "Otros".</span>
+        <div class="row">
+          <button type="button" class="primary" id="fotoBtn">Tomar foto del producto</button>
+          <button type="button" id="fotoQuitar" hidden>Quitar</button>
+        </div>
+      </div>
+    </div>
+    <input type="file" id="fotoFile" accept="image/*" capture="environment">
   </section>
 
   <div class="stage" id="stage">
@@ -111,18 +128,17 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
   <div class="row">
     <button class="primary" id="camBtn">Encender cámara</button>
     <button id="bgBtn" disabled>Tomar fondo vacío</button>
-    <button id="refBtn" disabled>Tomar color del producto</button>
     <button id="pauseBtn" disabled>Pausar</button>
     <button id="resetBtn">Poner en 0</button>
     <label class="btn" for="vidFile">Probar con un video</label>
     <input type="file" id="vidFile" accept="video/*">
   </div>
-  <div class="msg" id="msg">1) Escribe referencia y ubicación. 2) Rampa vacía → "Tomar fondo vacío". 3) Suelta las unidades de a una por la rampa. 4) "Enviar conteo".</div>
+  <div class="msg" id="msg">1) Escribe la referencia y toma la foto del producto. 2) Enciende la cámara con la rampa vacía. 3) Suelta las unidades de a una. 4) "Enviar conteo".</div>
 
   <details>
     <summary>Mis conteos de hoy (<span id="nPend">0</span> sin enviar)</summary>
     <div class="row" style="margin-top:8px"><button id="retryBtn">Reintentar los no enviados</button></div>
-    <div style="overflow-x:auto"><table><thead><tr><th>Hora</th><th>Referencia</th><th>Ubicación</th><th style="text-align:right">Cant.</th><th>Estado</th></tr></thead><tbody id="hist"></tbody></table></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Hora</th><th>Referencia</th><th style="text-align:right">Cant.</th><th>Estado</th></tr></thead><tbody id="hist"></tbody></table></div>
   </details>
 
   <details>
@@ -147,8 +163,8 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
       <li><b>Celular:</b> en soporte, fijo, encima de la mitad de la rampa. Si se mueve, toca "Tomar fondo vacío" otra vez.</li>
       <li><b>Suelta</b> la unidad arriba; la mano no entra a la imagen. Deja un momento entre una y otra: dos pegadas cuentan como una.</li>
       <li><b>Cajas cerradas de fábrica:</b> no las pases por la rampa. Cuenta cajas × unidades por caja y abre una para verificar.</li>
-      <li><b>Doble conteo:</b> la misma referencia y ubicación la cuenta otra persona. La hoja dice si coincide o hay que contar otra vez.</li>
-      <li>"Tomar color del producto" es opcional: sirve si se mezclan productos de otro color. No separa tonos casi iguales.</li>
+      <li><b>Doble conteo:</b> la misma referencia la cuenta otra persona. La hoja dice si coincide o hay que contar otra vez.</li>
+      <li><b>Foto del producto:</b> lo mejor es tomarla con la cámara ya encendida, poniendo la unidad quieta en el recuadro punteado de la rampa (misma luz). El sistema reconoce el producto por su color: no separa tonos casi iguales ni dos productos con el mismo empaque.</li>
     </ul>
   </details>
 </div>
@@ -209,7 +225,7 @@ function begin(){
   work.width = PW; work.height = PH;
   $("stage").style.aspectRatio = (video.videoWidth||4) + "/" + (video.videoHeight||3);
   S.bg = null; S.bgFrames = 0; S.running = true;
-  ["bgBtn","refBtn","pauseBtn"].forEach(id => $(id).disabled = false);
+  ["bgBtn","pauseBtn"].forEach(id => $(id).disabled = false);
   $("camBtn").textContent = "Cámara encendida"; $("camBtn").disabled = true;
   msg("Aprendiendo el fondo… deja la rampa vacía 2 segundos.");
   requestAnimationFrame(loop);
@@ -272,10 +288,54 @@ function finishItem(){
   render();
 }
 
-/* ---------- color de referencia (opcional) ---------- */
-$("refBtn").onclick = () => {
+/* ---------- foto del producto ---------- */
+function setFoto(h, pintar, ayuda){
+  S.ref = h;
+  const c = $("fotoThumb"), x = c.getContext("2d"); x.clearRect(0,0,96,96); pintar(x); c.classList.add("has");
+  $("fotoTitulo").textContent = "Producto listo ✓"; $("fotoTitulo").className = "ok";
+  $("fotoAyuda").textContent = ayuda;
+  $("fotoBtn").textContent = "Tomar otra foto"; $("fotoQuitar").hidden = false;
+}
+function quitarFoto(){
+  S.ref = null;
+  const c = $("fotoThumb"); c.getContext("2d").clearRect(0,0,96,96); c.classList.remove("has");
+  $("fotoTitulo").textContent = "Foto del producto"; $("fotoTitulo").className = "";
+  $("fotoAyuda").textContent = "Tómale foto a UNA unidad para que el sistema sepa qué contar. Lo que no se parezca va a \"Otros\".";
+  $("fotoBtn").textContent = "Tomar foto del producto"; $("fotoQuitar").hidden = true;
+}
+$("fotoQuitar").onclick = quitarFoto;
+$("fotoBtn").onclick = () => {
   unlockAudio();
-  if(!S.bg || S.bgFrames<20){ msg("Primero deja que aprenda el fondo.", true); return; }
+  if(S.running && S.bg && S.bgFrames >= 20) fotoDesdeCamara();   // misma luz de la rampa: lo más confiable
+  else $("fotoFile").click();
+};
+// foto aparte (cámara apagada): el fondo se estima con el color de los bordes de la foto
+$("fotoFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if(!f) return;
+  try{
+    const bmp = await createImageBitmap(f, { imageOrientation:"from-image" });
+    const s = 160 / Math.max(bmp.width, bmp.height), w = Math.round(bmp.width*s), hh = Math.round(bmp.height*s);
+    const c = document.createElement("canvas"); c.width = w; c.height = hh;
+    const x = c.getContext("2d", { willReadFrequently:true }); x.drawImage(bmp, 0, 0, w, hh);
+    const px = x.getImageData(0,0,w,hh).data, m = Math.max(2, Math.round(Math.min(w,hh)*0.05));
+    let br=0,bg=0,bb=0,bn=0;
+    for(let y=0;y<hh;y++) for(let xx=0;xx<w;xx++) if(y<m||y>=hh-m||xx<m||xx>=w-m){ const i=(y*w+xx)*4; br+=px[i]; bg+=px[i+1]; bb+=px[i+2]; bn++; }
+    br/=bn; bg/=bn; bb/=bn;
+    const h = new Array(NB).fill(0); let n=0, area=0;
+    for(let y=Math.round(hh*.15); y<hh*.85; y++) for(let xx=Math.round(w*.15); xx<w*.85; xx++){
+      area++; const i=(y*w+xx)*4;
+      if(Math.abs(px[i]-br)+Math.abs(px[i+1]-bg)+Math.abs(px[i+2]-bb) > 60){ h[binOf(px[i],px[i+1],px[i+2])]++; n++; }
+    }
+    if(n < area*0.05){   // no se separa del fondo: usar el centro completo
+      for(let y=Math.round(hh*.25); y<hh*.75; y++) for(let xx=Math.round(w*.25); xx<w*.75; xx++){ const i=(y*w+xx)*4; h[binOf(px[i],px[i+1],px[i+2])]++; }
+    }
+    const lado = Math.min(bmp.width, bmp.height);
+    setFoto(normH(h), ctx => ctx.drawImage(bmp, (bmp.width-lado)/2, (bmp.height-lado)/2, lado, lado, 0,0,96,96),
+      "Foto tomada aparte. Si al contar se van unidades a \"Otros\", toma la foto otra vez con la cámara encendida, sobre la rampa.");
+    msg("Foto lista. Ahora enciende la cámara con la rampa vacía.");
+  }catch(err){ msg("No pude abrir esa foto. Toma otra.", true); }
+};
+function fotoDesdeCamara(){
   wctx.drawImage(video,0,0,PW,PH);
   const px = wctx.getImageData(0,0,PW,PH).data;
   const x0=Math.round(PW*.3), x1=Math.round(PW*.7), y0=Math.round(PH*.3), y1=Math.round(PH*.7);
@@ -285,11 +345,28 @@ $("refBtn").onclick = () => {
     const d = Math.abs(px[i*4]-S.bg[i*3])+Math.abs(px[i*4+1]-S.bg[i*3+1])+Math.abs(px[i*4+2]-S.bg[i*3+2]);
     if(d>60){ h[binOf(px[i*4],px[i*4+1],px[i*4+2])]++; n++; }
   }
-  if(n < (x1-x0)*(y1-y0)*0.05){ msg("No veo el producto en el recuadro. Ponlo quieto en el centro y repite.", true); return; }
-  S.ref = normH(h); S.skip = S.occ;
-  $("refBtn").textContent = "Color tomado ✓";
-  msg("Color guardado. Retira la unidad y empieza a soltar.");
-};
+  if(n < (x1-x0)*(y1-y0)*0.05){ msg("No veo el producto en el recuadro punteado. Ponlo quieto en el centro de la rampa y toca otra vez \"Tomar foto\".", true); return; }
+  S.skip = S.occ;
+  const vw = video.videoWidth, vh = video.videoHeight, lado = Math.min(vw, vh)*0.4;
+  setFoto(normH(h), ctx => ctx.drawImage(video, (vw-lado)/2, (vh-lado)/2, lado, lado, 0,0,96,96), "Foto tomada en la rampa, con la misma luz.");
+  msg("Producto listo. Retira la unidad y empieza a soltar.");
+}
+// la foto se recuerda por referencia: si vuelves a escribir la misma, se carga sola
+function guardarFoto(ref){
+  if(!S.ref || !ref) return;
+  const fotos = ls.get("ci-fotos", {});
+  fotos[ref] = { h:S.ref, img:$("fotoThumb").toDataURL("image/jpeg", .7), t:Date.now() };
+  const claves = Object.keys(fotos).sort((a,b)=>fotos[b].t-fotos[a].t);
+  claves.slice(60).forEach(k => delete fotos[k]);
+  ls.set("ci-fotos", fotos);
+}
+$("referencia").addEventListener("change", () => {
+  const ref = up($("referencia").value), f = ls.get("ci-fotos", {})[ref];
+  if(!f || S.ref) return;
+  const img = new Image();
+  img.onload = () => setFoto(f.h, ctx => ctx.drawImage(img,0,0,96,96), "Foto guardada de esta referencia. Si cambió el empaque, toma otra.");
+  img.src = f.img;
+});
 $("bgBtn").onclick = () => { S.bg=null; S.bgFrames=0; S.occ=false; S.skip=false; msg("Aprendiendo el fondo… deja la rampa vacía 2 segundos."); };
 $("pauseBtn").onclick = () => { S.paused=!S.paused; $("pauseBtn").textContent = S.paused?"Reanudar":"Pausar"; };
 $("resetBtn").onclick = () => { S.count=0; S.other=0; S.ajustes=0; render(); };
@@ -351,25 +428,25 @@ async function post(reg){
   return j;
 }
 $("sendBtn").onclick = async () => {
-  const persona = $("persona").value.trim(), ref = up($("referencia").value), ubi = up($("ubicacion").value);
-  if(!persona || !ref || !ubi){ showResult("bad", "Faltan datos", "Escribe quién cuenta, la referencia y la ubicación antes de enviar."); return; }
+  const persona = $("persona").value.trim(), ref = up($("referencia").value);
+  if(!persona || !ref){ showResult("bad", "Faltan datos", "Escribe quién cuenta y la referencia antes de enviar."); return; }
   if(S.occ){ showResult("warn", "Espera: hay una unidad pasando por la línea", "Envía cuando la línea vuelva a azul, para que esa unidad quede en este conteo."); return; }
-  const reg = { id:nuevoId(), t:Date.now(), persona, referencia:ref, ubicacion:ubi, cantidad:S.count, otros:S.other, ajustes:S.ajustes, modo:S.modo, enviado:false };
+  const reg = { id:nuevoId(), t:Date.now(), persona, referencia:ref, cantidad:S.count, otros:S.other, ajustes:S.ajustes, modo:S.modo, conFoto:!!S.ref, enviado:false };
   const h = hist(); h.unshift(reg); setHist(h);
-  remember("ci-refs", ref); remember("ci-ubis", ubi); ls.set("ci-persona", persona);
+  remember("ci-refs", ref); ls.set("ci-persona", persona); guardarFoto(ref);
   $("sendBtn").disabled = true;
   try{
     const j = await post(reg);
     marcar(reg.id, j.resumen);
     explicar(j.resumen, reg.cantidad);
   }catch(e){
-    showResult("warn", `Guardado en el celular: ${ref} en ${ubi} = ${reg.cantidad}`,
+    showResult("warn", `Guardado en el celular: ${ref} = ${reg.cantidad}`,
       e.message==="sin-servidor" ? "Falta poner la dirección del servidor en Ajustes. Se envía cuando la configures." : "No hubo conexión con la hoja. Queda pendiente y se reintenta solo.");
   }finally{
     $("sendBtn").disabled = false;
   }
   // listo para la siguiente referencia
-  S.count=0; S.other=0; S.ajustes=0; S.ref=null; $("refBtn").textContent="Tomar color del producto"; render();
+  S.count=0; S.other=0; S.ajustes=0; quitarFoto(); render();
   $("referencia").value=""; $("referencia").focus();
 };
 function marcar(id, resumen){
@@ -380,10 +457,10 @@ function marcar(id, resumen){
 function explicar(rs, cant){
   if(!rs){ showResult("ok", "Enviado", ""); return; }
   const otros = rs.cantidades.slice(0,-1).join(", ");
-  if(rs.estado==="Coincide") showResult("ok", `Coincide ✓ Cantidad final: ${rs.final}`, `Otra persona contó lo mismo. Esta referencia y ubicación queda cerrada.`);
-  else if(rs.estado==="Diferencia") showResult("bad", `No coincide: tú ${cant}, antes ${otros}`, "Hay que contar otra vez esta referencia y ubicación (otra persona).");
+  if(rs.estado==="Coincide") showResult("ok", `Coincide ✓ Cantidad final: ${rs.final}`, `Otra persona contó lo mismo. Esta referencia queda cerrada.`);
+  else if(rs.estado==="Diferencia") showResult("bad", `No coincide: tú ${cant}, antes ${otros}`, "Hay que contar otra vez esta referencia (otra persona).");
   else if(rs.estado==="Misma persona") showResult("warn", "Enviado, pero el 2º conteo debe ser de otra persona", "Tus dos conteos no cuentan como verificación.");
-  else showResult("info", `Enviado: 1er conteo = ${cant}`, "Falta que otra persona haga el 2º conteo de esta referencia y ubicación.");
+  else showResult("info", `Enviado: 1er conteo = ${cant}`, "Falta que otra persona haga el 2º conteo de esta referencia.");
 }
 async function reintentar(){
   const pend = hist().filter(r => !r.enviado);
@@ -402,16 +479,16 @@ function renderHist(){
   const b=$("hist"); b.textContent=""; const h=hist(); const hoy = new Date().toDateString();
   const items = h.filter(r => new Date(r.t).toDateString()===hoy || !r.enviado);
   $("nPend").textContent = h.filter(r=>!r.enviado).length;
-  if(!items.length){ const tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=5; td.textContent="Aún no hay conteos hoy."; td.style.color="var(--muted)"; tr.append(td); b.append(tr); return; }
+  if(!items.length){ const tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=4; td.textContent="Aún no hay conteos hoy."; td.style.color="var(--muted)"; tr.append(td); b.append(tr); return; }
   items.forEach(r => { const tr=document.createElement("tr");
     const est = r.enviado ? (r.estado || "Enviado") : "Sin enviar";
-    [new Date(r.t).toLocaleTimeString("es-CO",{hour:"2-digit",minute:"2-digit"}), r.referencia, r.ubicacion, r.cantidad, est].forEach((v,i)=>{
-      const td=document.createElement("td"); td.textContent=v; if(i===3) td.className="num"; if(i===4) td.className = r.enviado?"st-ok":"st-pend"; tr.append(td); });
+    [new Date(r.t).toLocaleTimeString("es-CO",{hour:"2-digit",minute:"2-digit"}), r.referencia, r.cantidad, est].forEach((v,i)=>{
+      const td=document.createElement("td"); td.textContent=v; if(i===2) td.className="num"; if(i===3) td.className = r.enviado?"st-ok":"st-pend"; tr.append(td); });
     b.append(tr); });
 }
 function remember(k, v){ const a = ls.get(k, []).filter(x=>x!==v); a.unshift(v); ls.set(k, a.slice(0,40)); fillLists(); }
 function fillLists(){
-  [["ci-refs","refs"],["ci-ubis","ubis"]].forEach(([k,id]) => { const dl=$(id); dl.textContent=""; ls.get(k,[]).forEach(v=>{ const o=document.createElement("option"); o.value=v; dl.append(o); }); });
+  [["ci-refs","refs"]].forEach(([k,id]) => { const dl=$(id); dl.textContent=""; ls.get(k,[]).forEach(v=>{ const o=document.createElement("option"); o.value=v; dl.append(o); }); });
 }
 
 /* ---------- servidor ---------- */
