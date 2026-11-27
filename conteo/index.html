@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Conteo en Vivo ANI-K</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@700&display=swap">
+<style>
+/* Pantalla de operación: video arriba con la línea, contador grande, controles abajo. Oscuro fijo para pantalla de bodega. */
+:root{
+  --bg:#0d1419; --surface:#162029; --line:#2a3946; --fg:#e8eef3; --muted:#93a3b1;
+  --accent:#4fb3d4; --hot:#ff8f3d; --ok:#4cd08a; --bad:#f07a72;
+  --f-body:"Inter",system-ui,sans-serif; --f-num:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px}
+.wrap{max-width:900px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) 40px max(12px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px}
+h1{font-size:1.2rem;margin:0}
+.stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3;max-width:100%}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
+.counter{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.counter .n{font-family:var(--f-num);font-size:4rem;line-height:1;font-variant-numeric:tabular-nums;min-width:2ch}
+.counter .side{display:flex;flex-direction:column;gap:2px;color:var(--muted);font-size:.9rem}
+.counter .side b{color:var(--fg)}
+.counter .grow{flex:1}
+.pill{font-size:.8rem;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid currentColor}
+.pill.idle{color:var(--muted)} .pill.busy{color:var(--hot)} .pill.ok{color:var(--ok)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,label.btn{font:inherit;font-weight:600;border-radius:8px;padding:10px 14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#06141b}
+button.big{font-size:1.4rem;padding:8px 18px;font-family:var(--f-num)}
+button:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+.field span{color:var(--muted)}
+input[type=range]{width:100%}
+select,input[type=text]{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.ref{display:flex;gap:10px;align-items:center}
+.ref canvas{width:64px;height:64px;border-radius:6px;border:1px solid var(--line);background:#000}
+.msg{color:var(--muted);font-size:.9rem;min-height:1.3em}
+.msg.err{color:var(--bad)}
+ul.tips{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:.9rem}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.num{text-align:right;font-family:var(--f-num)}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Conteo en Vivo</h1>
+
+  <div class="stage" id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div class="empty" id="empty">Pon el celular FIJO en un soporte, apuntando a la mesa o banda, y toca <b>&nbsp;Encender cámara</b>.</div>
+  </div>
+
+  <div class="counter">
+    <div class="n" id="count">0</div>
+    <div class="side">
+      <span>del producto</span>
+      <span>Otros que pasaron: <b id="other">0</b></span>
+    </div>
+    <div class="grow"></div>
+    <span class="pill idle" id="pill">Detenido</span>
+    <button class="big" id="minus" aria-label="Restar uno">−1</button>
+    <button class="big" id="plus" aria-label="Sumar uno">+1</button>
+  </div>
+
+  <div class="row">
+    <button class="primary" id="camBtn">Encender cámara</button>
+    <button id="bgBtn" disabled>Tomar fondo vacío</button>
+    <button id="refBtn" disabled>Tomar referencia</button>
+    <button id="pauseBtn" disabled>Pausar conteo</button>
+    <button id="resetBtn">Reiniciar</button>
+    <label class="btn" for="vidFile">Probar con un video</label>
+    <input type="file" id="vidFile" accept="video/*">
+  </div>
+  <div class="msg" id="msg">1) Cámara fija. 2) Mesa vacía → "Tomar fondo vacío". 3) Pon una unidad en el recuadro → "Tomar referencia". 4) Pasa las unidades de a una cruzando la línea.</div>
+
+  <details>
+    <summary>Ajustes</summary>
+    <div class="grid">
+      <label class="field"><span>Producto</span><input type="text" id="name" placeholder="Ej. Corrector tono 2"></label>
+      <label class="field"><span>Dirección de la línea</span>
+        <select id="orient"><option value="v">Vertical (pasan de lado a lado)</option><option value="h">Horizontal (pasan de arriba a abajo)</option></select></label>
+      <label class="field"><span>Posición de la línea: <b id="posV">50%</b></span><input type="range" id="pos" min="10" max="90" value="50"></label>
+      <label class="field"><span>Sensibilidad: <b id="sensV">5</b></span><input type="range" id="sens" min="1" max="10" value="5"></label>
+      <label class="field"><span>Exigencia de parecido con la referencia: <b id="matchV">70%</b></span><input type="range" id="match" min="40" max="95" value="70"></label>
+      <label class="field"><span>Ver lo que detecta</span><select id="debug"><option value="0">No</option><option value="1">Sí, mostrar máscara</option></select></label>
+      <label class="field"><span>Sonido al contar</span><select id="beep"><option value="1">Sí</option><option value="0">No</option></select></label>
+    </div>
+  </details>
+
+  <details>
+    <summary>Conteos guardados en este equipo</summary>
+    <div class="row" style="margin-top:8px"><button id="saveBtn">Guardar conteo actual</button></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Hora</th><th>Producto</th><th style="text-align:right">Cantidad</th><th style="text-align:right">Otros</th></tr></thead><tbody id="hist"></tbody></table></div>
+  </details>
+
+  <details>
+    <summary>Para que cuente bien</summary>
+    <ul class="tips">
+      <li>El celular NO se puede mover: cuenta lo que cambia contra el fondo. Si se mueve, toma el fondo otra vez.</li>
+      <li>Fondo liso y de un color distinto al producto (cartón o tela oscura sirve).</li>
+      <li>Las unidades deben pasar SEPARADAS. Dos pegadas cuentan como una.</li>
+      <li>La mano también es "algo que pasa": suelta la unidad antes de la línea o empújala sin cruzar la mano. Si cruza, saldrá en "Otros" cuando tienes referencia.</li>
+      <li>Si cambia la luz (abren una puerta, se nubla), vuelve a tomar el fondo.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d");
+const PW = 160; let PH = 120;                       // resolución de análisis
+const work = document.createElement("canvas"), wctx = work.getContext("2d", { willReadFrequently:true });
+const S = {
+  running:false, paused:false, bg:null, bgFrames:0, ref:null,
+  occ:false, occFrames:0, lowFrames:0, hist:null, count:0, other:0,
+  flash:0, mask:null, lastOcc:0
+};
+
+/* ---------- color: histograma tono/saturación con bins para grises ---------- */
+const NB = 12*2 + 4;
+function binOf(r,g,b){
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b), v=mx/255, s=mx?(mx-mn)/mx:0;
+  if(s<0.18 || v<0.15) return 24 + Math.min(3, Math.floor(v*4));
+  let h; const d=mx-mn;
+  if(mx===r) h=((g-b)/d+6)%6; else if(mx===g) h=(b-r)/d+2; else h=(r-g)/d+4;
+  return Math.floor(h*2)%12*2 + (s>0.55?1:0);
+}
+function normH(h){ const t=h.reduce((a,b)=>a+b,0)||1; return h.map(x=>x/t); }
+function similar(a,b){ let s=0; for(let i=0;i<NB;i++) s+=Math.sqrt(a[i]*b[i]); return s; }
+
+/* ---------- cámara / video ---------- */
+async function startCamera(){
+  try{
+    const st = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720} }, audio:false });
+    video.srcObject = st; await video.play(); begin();
+    try{ await navigator.wakeLock?.request("screen"); }catch(e){}
+  }catch(e){ msg("No se pudo abrir la cámara. Da permiso de cámara al navegador y abre la página con https.", true); }
+}
+function begin(){
+  $("empty").hidden = true;
+  PH = Math.round(PW * (video.videoHeight||3) / (video.videoWidth||4));
+  work.width = PW; work.height = PH;
+  $("stage").style.aspectRatio = (video.videoWidth||4) + "/" + (video.videoHeight||3);
+  S.bg = null; S.bgFrames = 0; S.running = true;
+  ["bgBtn","refBtn","pauseBtn"].forEach(id => $(id).disabled = false);
+  $("camBtn").textContent = "Cámara encendida"; $("camBtn").disabled = true;
+  msg("Aprendiendo el fondo… deja la mesa vacía 2 segundos.");
+  requestAnimationFrame(loop);
+}
+$("camBtn").onclick = () => { unlockAudio(); startCamera(); };
+$("vidFile").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  video.srcObject = null; video.src = URL.createObjectURL(f); video.loop = true;
+  video.onloadeddata = () => { video.play(); $("camBtn").disabled = false; begin(); };
+};
+
+/* ---------- análisis por cuadro ---------- */
+function loop(){
+  if(!S.running) return;
+  if(video.readyState >= 2) step();
+  requestAnimationFrame(loop);
+}
+function step(){
+  wctx.drawImage(video, 0, 0, PW, PH);
+  const px = wctx.getImageData(0,0,PW,PH).data, N = PW*PH;
+  if(!S.bg || S.bgFrames < 20){                     // fondo inicial: promedio de 20 cuadros
+    if(!S.bg) S.bg = new Float32Array(N*3);
+    const k = 1/(S.bgFrames+1);
+    for(let i=0;i<N;i++) for(let c=0;c<3;c++) S.bg[i*3+c] += (px[i*4+c]-S.bg[i*3+c])*k;
+    S.bgFrames++;
+    if(S.bgFrames===20) msg(S.ref ? "Contando." : "Fondo listo. Pon una unidad en el recuadro y toca \"Tomar referencia\" (opcional).");
+    draw(null); return;
+  }
+  const sens = +$("sens").value, thr = 95 - sens*7;  // umbral de diferencia por píxel (suma RGB)
+  const mask = S.mask && S.mask.length===N ? S.mask : (S.mask = new Uint8Array(N));
+  for(let i=0;i<N;i++){
+    const d = Math.abs(px[i*4]-S.bg[i*3]) + Math.abs(px[i*4+1]-S.bg[i*3+1]) + Math.abs(px[i*4+2]-S.bg[i*3+2]);
+    mask[i] = d > thr ? 1 : 0;
+  }
+  // banda alrededor de la línea
+  const vert = $("orient").value==="v", p = +$("pos").value/100;
+  const half = Math.max(2, Math.round((vert?PW:PH)*0.035));
+  const c0 = Math.round((vert?PW:PH)*p);
+  let on=0, tot=0; const h = new Array(NB).fill(0);
+  for(let y=0;y<PH;y++) for(let x=0;x<PW;x++){
+    const a = vert?x:y; if(a<c0-half||a>c0+half) continue;
+    tot++; const i=y*PW+x;
+    if(mask[i]){ on++; h[binOf(px[i*4],px[i*4+1],px[i*4+2])]++; }
+  }
+  const occ = on/tot; S.lastOcc = occ;
+  const ON = 0.10 - sens*0.006, OFF = ON*0.4;
+  if(!S.occ){
+    if(occ > ON){ S.occ = true; S.occFrames = 1; S.lowFrames = 0; S.hist = h; }
+  }else{
+    S.occFrames++;
+    for(let i=0;i<NB;i++) S.hist[i] += h[i];
+    if(occ < OFF){ if(++S.lowFrames >= 3) finishItem(); } else S.lowFrames = 0;
+  }
+  // el fondo se adapta despacio a cambios de luz, solo donde no hay nada
+  if(!S.occ) for(let i=0;i<N;i++) if(!mask[i]) for(let c=0;c<3;c++) S.bg[i*3+c] += (px[i*4+c]-S.bg[i*3+c])*0.01;
+  draw({vert, c0, half, mask});
+}
+function finishItem(){
+  S.occ = false;
+  if(S.skip){ S.skip = false; return; }
+  if(S.occFrames < 4){ return; }                    // ruido: muy breve
+  if(S.paused) return;
+  let isProduct = true;
+  if(S.ref){ isProduct = similar(normH(S.hist), S.ref) >= +$("match").value/100; }
+  if(isProduct){ S.count++; S.flash = 12; beep(880); } else { S.other++; S.flash = -12; beep(300); }
+  render();
+}
+
+/* ---------- referencia: unidad en el recuadro central ---------- */
+$("refBtn").onclick = () => {
+  unlockAudio();
+  if(!S.bg || S.bgFrames<20){ msg("Primero deja que aprenda el fondo.", true); return; }
+  wctx.drawImage(video,0,0,PW,PH);
+  const px = wctx.getImageData(0,0,PW,PH).data;
+  const x0=Math.round(PW*.3), x1=Math.round(PW*.7), y0=Math.round(PH*.3), y1=Math.round(PH*.7);
+  const h = new Array(NB).fill(0); let n=0;
+  for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++){
+    const i=y*PW+x;
+    const d = Math.abs(px[i*4]-S.bg[i*3])+Math.abs(px[i*4+1]-S.bg[i*3+1])+Math.abs(px[i*4+2]-S.bg[i*3+2]);
+    if(d>60){ h[binOf(px[i*4],px[i*4+1],px[i*4+2])]++; n++; }
+  }
+  if(n < (x1-x0)*(y1-y0)*0.05){ msg("No veo el producto en el recuadro. Ponlo en el centro, sobre el fondo, y repite.", true); return; }
+  S.ref = normH(h);
+  S.skip = S.occ;                                   // la unidad de referencia está sobre la línea: no contarla al retirarla
+  const rc = document.createElement("canvas"); rc.width=64; rc.height=64;
+  rc.getContext("2d").drawImage(video, video.videoWidth*.3, video.videoHeight*.3, video.videoWidth*.4, video.videoHeight*.4, 0,0,64,64);
+  $("refBtn").textContent = "Referencia tomada ✓";
+  msg("Referencia lista. Retira la unidad y empieza a pasar el producto por la línea.");
+};
+$("bgBtn").onclick = () => { S.bg=null; S.bgFrames=0; S.occ=false; S.skip=false; msg("Aprendiendo el fondo… deja la mesa vacía 2 segundos."); };
+$("pauseBtn").onclick = () => { S.paused=!S.paused; $("pauseBtn").textContent = S.paused?"Reanudar conteo":"Pausar conteo"; render(); };
+$("resetBtn").onclick = () => { S.count=0; S.other=0; render(); };
+$("plus").onclick = () => { S.count++; render(); };
+$("minus").onclick = () => { S.count=Math.max(0,S.count-1); render(); };
+
+/* ---------- dibujo ---------- */
+const maskCanvas = document.createElement("canvas"), mctx = maskCanvas.getContext("2d");
+function draw(g){
+  const r = overlay.getBoundingClientRect(), dpr = devicePixelRatio||1;
+  if(overlay.width !== Math.round(r.width*dpr)){ overlay.width = Math.round(r.width*dpr); overlay.height = Math.round(r.height*dpr); }
+  const W = overlay.width, H = overlay.height; octx.clearRect(0,0,W,H);
+  if(g && $("debug").value==="1"){
+    maskCanvas.width=PW; maskCanvas.height=PH; const im = mctx.createImageData(PW,PH);
+    for(let i=0;i<PW*PH;i++){ if(g.mask[i]){ im.data[i*4]=255; im.data[i*4+1]=143; im.data[i*4+2]=61; im.data[i*4+3]=150; } }
+    mctx.putImageData(im,0,0); octx.imageSmoothingEnabled=false; octx.drawImage(maskCanvas,0,0,W,H);
+  }
+  // recuadro de referencia
+  octx.setLineDash([8*dpr,6*dpr]); octx.strokeStyle="rgba(255,255,255,.5)"; octx.lineWidth=2*dpr;
+  octx.strokeRect(W*.3,H*.3,W*.4,H*.4); octx.setLineDash([]);
+  if(!g) return;
+  const col = S.flash>0 ? "#4cd08a" : S.flash<0 ? "#f07a72" : S.occ ? "#ff8f3d" : "#4fb3d4";
+  if(S.flash>0) S.flash--; else if(S.flash<0) S.flash++;
+  const sc = g.vert ? W/PW : H/PH;
+  octx.fillStyle = col + "33";
+  if(g.vert) octx.fillRect((g.c0-g.half)*sc,0,(2*g.half+1)*sc,H); else octx.fillRect(0,(g.c0-g.half)*sc,W,(2*g.half+1)*sc);
+  octx.strokeStyle = col; octx.lineWidth = 4*dpr; octx.beginPath();
+  if(g.vert){ octx.moveTo(g.c0*sc,0); octx.lineTo(g.c0*sc,H); } else { octx.moveTo(0,g.c0*sc); octx.lineTo(W,g.c0*sc); }
+  octx.stroke();
+  const pill = $("pill");
+  if(S.paused){ pill.className="pill idle"; pill.textContent="En pausa"; }
+  else if(S.occ){ pill.className="pill busy"; pill.textContent="Pasando…"; }
+  else { pill.className="pill ok"; pill.textContent="Esperando"; }
+}
+function render(){ $("count").textContent = S.count; $("other").textContent = S.other; }
+
+/* ---------- sonido ---------- */
+let actx = null;
+function unlockAudio(){ try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)(); actx.resume(); }catch(e){} }
+function beep(f){
+  if($("beep").value!=="1" || !actx) return;
+  const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=f; o.connect(g); g.connect(actx.destination);
+  g.gain.setValueAtTime(.15,actx.currentTime); g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.15);
+  o.start(); o.stop(actx.currentTime+.16);
+}
+
+/* ---------- ajustes y historial (solo este navegador) ---------- */
+[["pos","posV","%"],["sens","sensV",""],["match","matchV","%"]].forEach(([i,o,u]) => {
+  const upd = () => $(o).textContent = $(i).value + u; $(i).oninput = upd; upd();
+});
+const KEY="conteo-en-vivo-hist";
+function loadH(){ try{ return JSON.parse(localStorage.getItem(KEY)||"[]"); }catch(e){ return []; } }
+function renderH(){
+  const b=$("hist"); b.textContent=""; const h=loadH();
+  if(!h.length){ const tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=4; td.textContent="Aún no hay conteos guardados."; td.style.color="var(--muted)"; tr.append(td); b.append(tr); return; }
+  h.forEach(r => { const tr=document.createElement("tr");
+    [new Date(r.t).toLocaleString("es-CO",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}), r.name||"Sin nombre", r.n, r.o].forEach((v,i)=>{ const td=document.createElement("td"); td.textContent=v; if(i>1) td.className="num"; tr.append(td); });
+    b.append(tr); });
+}
+$("saveBtn").onclick = () => { const h=loadH(); h.unshift({t:Date.now(), name:$("name").value.trim(), n:S.count, o:S.other}); try{ localStorage.setItem(KEY, JSON.stringify(h.slice(0,100))); }catch(e){} renderH(); msg("Conteo guardado."); };
+function msg(t,err){ $("msg").textContent=t; $("msg").classList.toggle("err",!!err); }
+renderH(); draw(null);
+</script>
+</body>
+</html>
