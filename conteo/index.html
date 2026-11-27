@@ -167,7 +167,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
       <li><b>Rampa:</b> cartón o MDF de 50–60 cm, inclinada 25–35°, bordes para que quepa UNA unidad de ancho. Color que contraste con el producto, sin brillo.</li>
       <li><b>La línea</b> debe quedar atravesada al camino del producto: si bajan de arriba a abajo, línea horizontal ("Girar línea").</li>
       <li><b>Suelta</b> la unidad arriba; la mano no debe cruzar la línea. Deja un momento entre una y otra: dos pegadas salen en un solo cuadro.</li>
-      <li><b>Foto del producto:</b> con la cámara encendida, pon la unidad QUIETA en el recuadro punteado y toca "Tomar foto". Reconoce por color: no separa tonos casi iguales.</li>
+      <li><b>Foto del producto:</b> con la cámara encendida, pon la unidad QUIETA en el recuadro punteado y toca "Tomar foto". En la miniatura sale iluminado lo que tomó como producto (el fondo queda oscuro). Desde ahí SOLO se encierran y cuentan las cosas de ese color: reflejos, sombras, manos y demás se ignoran. No separa tonos casi iguales.</li>
       <li><b>Cajas cerradas de fábrica:</b> no las pases por la rampa. Cuenta cajas × unidades por caja.</li>
       <li><b>Doble conteo:</b> la misma referencia la cuenta otra persona. La hoja dice si coincide.</li>
     </ul>
@@ -202,21 +202,69 @@ function binOf(r,g,b){
 }
 function normH(h){ const t=h.reduce((a,b)=>a+b,0)||1; return h.map(x=>x/t); }
 function similar(a,b){ let s=0; for(let i=0;i<NB;i++) s+=Math.sqrt(a[i]*b[i]); return s; }
-// histograma de un recorte: el fondo se estima con el color del borde del recorte
-function histDeRecorte(px, w, h){
+// el mismo color con otra luz cae a veces en el tono vecino: se reparte un poco a los vecinos antes de comparar
+function suave(h){
+  const o = new Array(NB).fill(0);
+  for(let k=0;k<24;k++){
+    const hue = k>>1, sat = k&1, v = h[k];
+    o[k] += v*0.55; o[hue*2 + (1-sat)] += v*0.15;
+    o[((hue+1)%12)*2 + sat] += v*0.15; o[((hue+11)%12)*2 + sat] += v*0.15;
+  }
+  for(let k=24;k<NB;k++){ o[k] += h[k]*0.8; if(k>24) o[k-1] += h[k]*0.1; else o[k] += h[k]*0.1; if(k<NB-1) o[k+1] += h[k]*0.1; else o[k] += h[k]*0.1; }
+  return normH(o);
+}
+function parecido(H){ return S.refS ? similar(suave(normH(H)), S.refS) : 1; }
+// recorta SOLO el producto de la foto: el fondo se estima con el borde de la foto (color y textura)
+// y se queda con la mancha más grande que no es fondo
+function recortarProducto(px, w, h){
   const m = Math.max(2, Math.round(Math.min(w,h)*0.06));
-  let br=0,bg=0,bb=0,bn=0;
-  for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(y<m||y>=h-m||x<m||x>=w-m){ const i=(y*w+x)*4; br+=px[i]; bg+=px[i+1]; bb+=px[i+2]; bn++; }
-  br/=bn; bg/=bn; bb/=bn;
-  const H = new Array(NB).fill(0); let n=0, area=0;
-  for(let y=Math.round(h*.12); y<h*.88; y++) for(let x=Math.round(w*.12); x<w*.88; x++){
-    area++; const i=(y*w+x)*4;
-    if(Math.abs(px[i]-br)+Math.abs(px[i+1]-bg)+Math.abs(px[i+2]-bb) > 60){ H[binOf(px[i],px[i+1],px[i+2])]++; n++; }
+  // mediana y desviación típica "robusta" del borde: las rayas o manchas sueltas del fondo no inflan el umbral
+  const hs = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)]; let bn=0;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(y<m||y>=h-m||x<m||x>=w-m){
+    const i=(y*w+x)*4; for(let c=0;c<3;c++) hs[c][px[i+c]]++; bn++;
   }
-  if(n < area*0.05){
-    for(let y=Math.round(h*.25); y<h*.75; y++) for(let x=Math.round(w*.25); x<w*.75; x++){ const i=(y*w+x)*4; H[binOf(px[i],px[i+1],px[i+2])]++; }
+  const pct = (hh, q) => { let a=0; for(let v=0;v<256;v++){ a+=hh[v]; if(a >= bn*q) return v; } return 255; };
+  const mu = hs.map(hh => pct(hh, .5));
+  const disp = hs.map(hh => (pct(hh, .75) - pct(hh, .25)) / 1.35);
+  const thr = 30 + 2.5*(disp[0]+disp[1]+disp[2]);
+  const cand = new Uint8Array(w*h);
+  for(let y=m;y<h-m;y++) for(let x=m;x<w-m;x++){
+    const i=(y*w+x)*4;
+    if(Math.abs(px[i]-mu[0])+Math.abs(px[i+1]-mu[1])+Math.abs(px[i+2]-mu[2]) > thr) cand[y*w+x]=1;
   }
-  return normH(H);
+  // abrir (encoger y volver a crecer): corta rayas finas del fondo que se pegan al producto
+  const morf = (src, keep) => { const o = new Uint8Array(w*h);
+    for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){ let c=0; for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) c+=src[(y+dy)*w+x+dx]; o[y*w+x] = keep(c) ? 1 : 0; }
+    return o; };
+  const abierto = morf(morf(cand, c => c===9), c => c>0);
+  cand.set(abierto);
+  // mancha más grande (4 vecinos)
+  const lab = new Int32Array(w*h); let best=0, bestA=0, id=0; const st=[];
+  for(let s=0;s<w*h;s++){
+    if(!cand[s] || lab[s]) continue;
+    id++; let a=0; st.push(s); lab[s]=id;
+    while(st.length){ const i=st.pop(), x=i%w; a++;
+      if(x>0 && cand[i-1] && !lab[i-1]){ lab[i-1]=id; st.push(i-1); }
+      if(x<w-1 && cand[i+1] && !lab[i+1]){ lab[i+1]=id; st.push(i+1); }
+      if(i>=w && cand[i-w] && !lab[i-w]){ lab[i-w]=id; st.push(i-w); }
+      if(i<w*h-w && cand[i+w] && !lab[i+w]){ lab[i+w]=id; st.push(i+w); } }
+    if(a>bestA){ bestA=a; best=id; }
+  }
+  const mask = new Uint8Array(w*h), H = new Array(NB).fill(0);
+  if(bestA >= w*h*0.03){ for(let i=0;i<w*h;i++) if(lab[i]===best) mask[i]=1; }
+  else { for(let y=Math.round(h*.25); y<h*.75; y++) for(let x=Math.round(w*.25); x<w*.75; x++) mask[y*w+x]=1; }
+  for(let i=0;i<w*h;i++) if(mask[i]) H[binOf(px[i*4],px[i*4+1],px[i*4+2])]++;
+  return { H:normH(H), mask, aislado: bestA >= w*h*0.03 };
+}
+// pinta la foto con el fondo oscurecido: así se VE qué tomó como producto
+function pintarRecorte(ctx, src, w, h, mask){
+  const t = document.createElement("canvas"); t.width=w; t.height=h;
+  const tx = t.getContext("2d", { willReadFrequently:true }); tx.drawImage(src, 0, 0, w, h);
+  const im = tx.getImageData(0,0,w,h);
+  for(let i=0;i<w*h;i++) if(!mask[i]){ for(let c=0;c<3;c++) im.data[i*4+c] = im.data[i*4+c]*0.18 + 8; }
+  tx.putImageData(im,0,0);
+  const s = 96/Math.max(w,h), dw = w*s, dh = h*s;
+  ctx.fillStyle="#0b1419"; ctx.fillRect(0,0,96,96); ctx.drawImage(t, (96-dw)/2, (96-dh)/2, dw, dh);
 }
 
 /* ---------- montaje y línea ---------- */
@@ -305,7 +353,7 @@ function step(){
     still[i] = (fg[i] && !d) ? Math.min(255, still[i]+1) : 0;
   }
   S.prevY = Y;
-  if(movido > N*0.22 || nfg > N*0.5){
+  if(movido > N*0.22 || nfg > N*0.35){
     S.shake = 10;
     if(nfg > N*0.5 && ++S.big > 20){ S.relearn = true; msg("Se movió la cámara: aprendiendo la rampa de nuevo… no pases producto."); }
     S.fg = fg; S.tracks.forEach(t => t.missed++); draw([]); return;
@@ -322,6 +370,12 @@ function step(){
   S.motion = mask;
   const minArea = N * (0.002 + (+$("minSize").value)*0.0016);
   let boxes = blobs(mask, fg, px, minArea);
+  // con foto: SOLO se siguen las manchas que se parecen al producto; reflejos, sombras, manos y demás se ignoran
+  S.ignorados = [];
+  if(S.refS){
+    const g = Math.max(0.25, +$("match").value/100 - 0.15);
+    boxes = boxes.filter(b => { const ok = parecido(b.H) >= g; if(!ok) S.ignorados.push(b); return ok; });
+  }
   boxes = merge(boxes);
   track(boxes);
   draw(boxes);
@@ -357,7 +411,15 @@ function blobs(mask, raw, px, minArea){
 // une pedazos muy cercanos del mismo producto (p. ej. tapa y cuerpo separados por un reflejo)
 function juntar(A, B){
   const gap = 3;
-  return A.x0-gap<=B.x1 && B.x0-gap<=A.x1 && A.y0-gap<=B.y1 && B.y0-gap<=A.y1;
+  if(A.x0-gap<=B.x1 && B.x0-gap<=A.x1 && A.y0-gap<=B.y1 && B.y0-gap<=A.y1) return true;
+  // en la rampa cabe UNA unidad de ancho: dos pedazos LADO A LADO (a la misma altura del camino) son el mismo producto
+  // (p. ej. tapa y cuerpo separados por una parte transparente)
+  if(S.modo !== "rampa") return false;
+  const a0 = S.vert?A.x0:A.y0, a1 = S.vert?A.x1:A.y1, b0 = S.vert?B.x0:B.y0, b1 = S.vert?B.x1:B.y1;
+  const c0 = S.vert?A.y0:A.x0, c1 = S.vert?A.y1:A.x1, d0 = S.vert?B.y0:B.x0, d1 = S.vert?B.y1:B.x1;
+  const ov = Math.min(a1,b1) - Math.max(a0,b0) + 1, corto = Math.min(a1-a0, b1-b0) + 1;
+  const hueco = Math.max(d0 - c1, c0 - d1);
+  return ov >= corto*0.6 && hueco <= (S.vert?PH:PW)*0.12;
 }
 function merge(b){
   let changed = true;
@@ -392,11 +454,27 @@ function track(boxes){
     t.cx=b.cx; t.cy=b.cy; t.box=b; t.missed=0; t.age++;
     for(let k=0;k<NB;k++) t.H[k]+=b.H[k];
   });
+  // 2ª pasada: un producto rápido (o un celular lento) salta mucho entre cuadros; se reengancha con un radio mayor
+  const libres = S.tracks.filter(t => !t.done && !t.counted), pares2 = [];
+  libres.forEach(t => {
+    const gx = t.cx + t.vx*(t.missed+1), gy = t.cy + t.vy*(t.missed+1);
+    boxes.forEach(b => { if(b.used) return; const d = Math.hypot(b.cx-gx, b.cy-gy); if(d < maxD*1.8) pares2.push([d,t,b]); });
+  });
+  pares2.sort((p,q) => p[0]-q[0]);
+  pares2.forEach(([d,t,b]) => {
+    if(t.done || b.used) return;
+    t.done = true; b.used = true; b.track = t;
+    t.vx = (b.cx-t.cx)/(t.missed+1); t.vy = (b.cy-t.cy)/(t.missed+1);
+    t.cx=b.cx; t.cy=b.cy; t.box=b; t.missed=0; t.age++;
+    for(let k=0;k<NB;k++) t.H[k]+=b.H[k];
+  });
   S.tracks.forEach(t => { if(!t.done) t.missed++; });
   boxes.forEach(b => {
     if(b.used) return;
+    const p0 = S.vert ? b.cx : b.cy;
     const t = { id:S.nextId++, cx:b.cx, cy:b.cy, sx0:b.cx, sy0:b.cy, vx:0, vy:0, box:b, missed:0, age:1, H:b.H.slice(),
-                counted:false, crossed:false, side:0, pass:0, lastP:null, straddle:false, done:true };
+                counted:false, crossed:false, side:0, startSide: p0 < L-1 ? -1 : p0 > L+1 ? 1 : 0,
+                pass:0, lastP:null, straddle:false, done:true };
     S.tracks.push(t); b.track = t;
   });
   const now = performance.now();
@@ -407,30 +485,51 @@ function track(boxes){
       // el avance se mide por un borde del cuadro que NO esté pegado al filo de la pantalla
       // (si el tren de unidades ocupa toda la imagen, el centro del cuadro casi no se mueve)
       const b = t.box, a0 = S.vert ? b.x0 : b.y0, a1 = S.vert ? b.x1 : b.y1, MAX = (S.vert ? PW : PH) - 2;
+      const wasStr = t.straddle;
       t.straddle = a0 <= L && a1 >= L;
+      const s = -t.startSide || 1, lead = s>0 ? a1 : a0, trail = s>0 ? a0 : a1;   // s = hacia dónde avanza
       let paso = t.lastStep || 0;
       if(t.pa0 !== undefined){
         if(a1 < MAX && t.pa1 < MAX) paso = a1 - t.pa1;
         else if(a0 > 1 && t.pa0 > 1) paso = a0 - t.pa0;
         t.lastStep = paso;
+        t.D = (t.D||0) + s*paso;    // avance NETO: el temblor (ida y vuelta) se anula
       }
-      if(t.straddle && t.lastP !== null) t.pass += Math.abs(paso);
+      // largo = recorrido entre que la PUNTA toca la línea y la COLA la deja (descontando lo que se pasó de largo
+      // en cada cuadro: con producto rápido, un cuadro avanza mucho más allá de la línea)
+      // otra unidad pegada (o casi) detrás de una ya contada entra a la línea dentro del mismo cuadro: nuevo tramo
+      if(t.counted && t.straddle && !wasStr){
+        // el tramo nuevo empieza a contar desde aquí (la punta de este cuadro ya pasó hace rato: no sirve de referencia)
+        t.counted = false; t.crossed = true; t.seg = true; t.Dlead = t.D||0; t.finLargo = false; t.result = null; t.pass = 0;
+      }
+      if(t.straddle && t.Dlead === undefined) t.Dlead = (t.D||0) - Math.max(0, s*(lead-L));
+      if(t.Dlead !== undefined && !t.finLargo){
+        if(!t.straddle && wasStr && s*(trail-L) > 0){ t.pass = Math.max(0, t.D - s*(trail-L) - t.Dlead); t.finLargo = true; }
+        else t.pass = Math.max(0, (t.D||0) - t.Dlead);
+      }
       t.pa0 = a0; t.pa1 = a1; t.lastP = p;
-      // ¿el centro cruzó la línea? solo vale si VIAJA (no lo que tiembla en el sitio por el celular movido)
+      // ¿cruzó la línea? = nació de un lado y su centro ya está del otro, y de verdad VIAJÓ
+      // (se revisa en cada cuadro, no solo en el instante del cruce: un producto rápido cruza antes de tener historia)
       const side = p < L-1 ? -1 : p > L+1 ? 1 : 0;
-      if(side !== 0){
-        if(t.side === 0) t.side = side;
-        else if(side !== t.side){
-          const viaje = S.vert ? Math.abs(t.cx - t.sx0) : Math.abs(t.cy - t.sy0);
-          if(t.age >= 4 && viaje >= (S.vert ? PW : PH)*0.12) t.crossed = true;
-          t.side = side;
-        }
-      }
+      if(t.startSide === 0 && side !== 0 && t.age <= 2) t.startSide = side;
+      const viaje = S.vert ? Math.abs(t.cx - t.sx0) : Math.abs(t.cy - t.sy0);
+      t.viaje = viaje;
+      if(t.startSide !== 0 && side === -t.startSide && t.age >= 3 && viaje >= (S.vert ? PW : PH)*0.12) t.crossed = true;
     }
     // se cuenta cuando la cola termina de pasar la línea (o se pierde de vista)
     if(t.crossed && !t.counted && (!t.straddle || t.missed >= 3)){
       t.counted = true;
-      const dup = S.events.some(e => now - e.t < 450 && Math.abs((S.vert?e.cy:e.cx) - (S.vert?t.cy:t.cx)) < (S.vert?PH:PW)*0.15);
+      if(t.seg){
+        // tramo pegado: debe medir al menos media unidad para no contar una sombra o un borde que tiembla
+        const ref = S.largos.length >= 3 ? S.largos.slice().sort((a,b)=>a-b)[Math.floor(S.largos.length/2)] : (S.vert?PW:PH)*0.1;
+        if(t.pass < ref*0.5 || S.paused || S.shake) return;
+        S.events.push({ t:now, cx:t.cx, cy:t.cy }); contar(t); return;
+      }
+      // repetido = el mismo producto partido en dos cuadros: otro cuadro YA contado ocupa casi el mismo lugar
+      // (antes se usaba "menos de 450 ms": eso se comía unidades reales que bajan seguidas)
+      const solape = (A, B) => { const w = Math.min(A.x1,B.x1)-Math.max(A.x0,B.x0)+1, h = Math.min(A.y1,B.y1)-Math.max(A.y0,B.y0)+1;
+        if(w<=0 || h<=0) return 0; return w*h / Math.min((A.x1-A.x0+1)*(A.y1-A.y0+1), (B.x1-B.x0+1)*(B.y1-B.y0+1)); };
+      const dup = S.tracks.some(o => o !== t && o.counted && o.missed < 3 && o.box && solape(o.box, t.box) > 0.4);
       if(dup || S.paused || S.shake) return;
       S.events.push({ t:now, cx:t.cx, cy:t.cy }); S.events = S.events.filter(e => now - e.t < 2000);
       contar(t);
@@ -448,7 +547,7 @@ function unidadesEn(t){
 }
 function contar(t){
   let ok = true;
-  if(S.ref) ok = similar(normH(t.H), S.ref) >= +$("match").value/100;
+  if(S.refS) ok = parecido(t.H) >= +$("match").value/100;
   const n = unidadesEn(t);
   t.result = ok ? "ok" : "otro"; t.flash = 14; t.n = n;
   if(ok){ S.count += n; beep(880); } else { S.other += n; beep(300); }
@@ -478,8 +577,15 @@ function draw(boxes){
   octx.stroke();
   // cuadros de cada producto que se mueve
   octx.font = `700 ${13*dpr}px JetBrains Mono, monospace`;
+  // en modo "ver lo que detecta": lo ignorado (no se parece a la foto) en gris punteado
+  if($("debug").value==="1" && S.ignorados){
+    octx.setLineDash([4*dpr,4*dpr]); octx.strokeStyle="rgba(200,210,220,.6)"; octx.lineWidth=1.5*dpr;
+    S.ignorados.forEach(b => octx.strokeRect(b.x0*sx, b.y0*sy, (b.x1-b.x0+1)*sx, (b.y1-b.y0+1)*sy));
+    octx.setLineDash([]);
+  }
+  const quieto = t => !t.result && t.age > 20 && (t.viaje||0) < (S.vert?PW:PH)*0.05;
   S.tracks.forEach(t => {
-    if(t.missed > 0 || !t.box) return;
+    if(t.missed > 0 || !t.box || quieto(t)) return;
     const b = t.box, f = t.flash > 0;
     const col = t.result==="ok" ? "#4cd08a" : t.result==="otro" ? "#f07a72" : "#ffd23d";
     if(t.flash>0) t.flash--;
@@ -495,7 +601,8 @@ function draw(boxes){
   const pill = $("pill");
   if(S.shake){ pill.className="pill bad"; pill.textContent="Cámara moviéndose"; }
   else if(S.paused){ pill.className="pill idle"; pill.textContent="En pausa"; }
-  else if(S.tracks.some(t=>t.missed===0)){ pill.className="pill busy"; pill.textContent="Viendo movimiento"; }
+  else if(S.tracks.some(t=>t.missed===0 && !quieto(t))){ pill.className="pill busy"; pill.textContent="Viendo el producto"; }
+  else if(S.ignorados && S.ignorados.length){ pill.className="pill idle"; pill.textContent="Ignorando lo que no es el producto"; }
   else { pill.className="pill ok"; pill.textContent="Esperando"; }
 }
 function render(){ $("count").textContent = S.count; $("other").textContent = S.other; }
@@ -507,14 +614,14 @@ $("minus").onclick = () => { if(S.count>0){ S.count--; S.ajustes++; } render(); 
 
 /* ---------- foto del producto ---------- */
 function setFoto(h, pintar, ayuda){
-  S.ref = h;
+  S.ref = h; S.refS = suave(h);
   const c = $("fotoThumb"), x = c.getContext("2d"); x.clearRect(0,0,96,96); pintar(x); c.classList.add("has");
   $("fotoTitulo").textContent = "Producto listo ✓"; $("fotoTitulo").className = "ok";
   $("fotoAyuda").textContent = ayuda;
   $("fotoBtn").textContent = "Tomar otra foto"; $("fotoQuitar").hidden = false;
 }
 function quitarFoto(){
-  S.ref = null;
+  S.ref = null; S.refS = null;
   const c = $("fotoThumb"); c.getContext("2d").clearRect(0,0,96,96); c.classList.remove("has");
   $("fotoTitulo").textContent = "Foto del producto"; $("fotoTitulo").className = "";
   $("fotoAyuda").textContent = "Tómale foto a UNA unidad para que el sistema sepa qué contar. Lo que no se parezca va a \"Otros\".";
@@ -533,11 +640,11 @@ $("fotoFile").onchange = async e => {
     const s = 160 / Math.max(bmp.width, bmp.height), w = Math.round(bmp.width*s), h = Math.round(bmp.height*s);
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     const x = c.getContext("2d", { willReadFrequently:true }); x.drawImage(bmp, 0, 0, w, h);
-    const hist = histDeRecorte(x.getImageData(0,0,w,h).data, w, h);
-    const lado = Math.min(bmp.width, bmp.height);
-    setFoto(hist, ctx => ctx.drawImage(bmp, (bmp.width-lado)/2, (bmp.height-lado)/2, lado, lado, 0,0,96,96),
-      "Foto tomada aparte. Si al contar se van unidades a \"Otros\", tómala otra vez con la cámara encendida, sobre la rampa.");
-    msg("Foto lista. Ahora enciende la cámara.");
+    const r = recortarProducto(x.getImageData(0,0,w,h).data, w, h);
+    setFoto(r.H, ctx => pintarRecorte(ctx, c, w, h, r.mask),
+      "Foto tomada aparte (otra luz). Lo mejor: tómala con la cámara encendida, con la unidad quieta en el recuadro de la rampa.");
+    msg(r.aislado ? "Foto lista: lo que se ve iluminado es lo que va a buscar. Ahora enciende la cámara."
+                  : "No logré separar el producto del fondo. Toma la foto sobre un fondo liso y distinto al producto.", !r.aislado);
   }catch(err){ msg("No pude abrir esa foto. Toma otra.", true); }
 };
 function fotoDesdeCamara(){
@@ -546,11 +653,11 @@ function fotoDesdeCamara(){
   c.width = w; c.height = h;
   const x = c.getContext("2d", { willReadFrequently:true });
   x.drawImage(video, vw*.3, vh*.3, vw*.4, vh*.4, 0, 0, w, h);
-  const hist = histDeRecorte(x.getImageData(0,0,w,h).data, w, h);
-  const lado = Math.min(vw, vh)*0.4;
-  setFoto(hist, ctx => ctx.drawImage(video, (vw-lado)/2, (vh-lado)/2, lado, lado, 0,0,96,96), "Foto tomada en la rampa, con la misma luz.");
+  const r = recortarProducto(x.getImageData(0,0,w,h).data, w, h);
+  setFoto(r.H, ctx => pintarRecorte(ctx, c, w, h, r.mask), "Foto tomada en la rampa, con la misma luz. Solo se cuenta lo que se parezca a lo iluminado.");
   S.tracks.forEach(t => t.counted = true);   // la unidad de la foto no se cuenta al retirarla
-  msg("Producto listo. Retira la unidad y empieza a soltar.");
+  msg(r.aislado ? "Producto listo. Retira la unidad y empieza a soltar."
+                : "No logré separar el producto del fondo: pon la unidad quieta y centrada en el recuadro punteado y toma otra.", !r.aislado);
 }
 function guardarFoto(ref){
   if(!S.ref || !ref) return;
