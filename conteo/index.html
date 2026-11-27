@@ -146,6 +146,7 @@ td.num{text-align:right;font-family:var(--f-num)}
       <label class="field"><span>Llave de Gemini (la de Google AI Studio)</span><input type="password" id="gemKey" autocomplete="off" placeholder="AIza…"></label>
       <label class="field"><span>Modelo de Gemini</span><input type="text" id="gemModel" autocomplete="off" placeholder="gemini-2.5-flash"></label>
     </div>
+    <div class="row" style="margin-top:10px"><button type="button" id="gemProbar">Probar llave</button></div>
     <p class="punto-ayuda" id="gemEstado"></p>
   </details>
 
@@ -219,21 +220,30 @@ $("fileFoto").onchange = async e => {
   if(P.revision){ msg("Primero suma o descarta la foto que estás revisando.", true); return; }
   const ref = up($("referencia").value);
   if(!ref){ msg("Escribe primero la referencia.", true); return; }
+  // sin llave de Gemini no se intenta nada (antes se iba al servidor de la hoja, que no cuenta, y fallaba con "Load failed")
+  if(!gemKey() && !P.ia){ faltaLlave(); return; }
   $("revisar").hidden = false; $("trabajando").hidden = false; $("revCuerpo").hidden = true;
   $("revisar").scrollIntoView({ block:"start", behavior:"smooth" });
   try{
     const im = await leerArchivo(f);
-    // 2000 px en el lado largo: suficiente detalle para separar unidades pegadas, sin mandar la foto completa
-    const env = achicar(im, 2000, 0.85);
+    // 1600 px en el lado largo: detalle suficiente para separar unidades pegadas y una subida liviana con datos del celular
+    const env = achicar(im, 1600, 0.82);
     let r;
     if(gemKey()) r = await contarGemini(env, ref, ejemploDe(ref));
     else r = await post({ accion:"contarIA", referencia:ref, foto:env.url, ancho:env.c.width, alto:env.c.height, ejemplo: ejemploDe(ref) || "" });
     revisar(env.c, r.puntos || [], r.dudas || "");
   }catch(err){
     $("revisar").hidden = true;
-    msg(err.message === "sin-servidor" ? "Para contar hace falta la llave de Gemini: ponla en Ajustes." : "No se pudo contar: " + err.message, true);
+    const red = err instanceof TypeError;   // "Load failed" / "Failed to fetch": la petición ni llegó
+    msg(red ? "No hubo conexión con Gemini (la foto no salió del celular). Revisa el internet y vuelve a tomarla. Si sigue, en Ajustes toca \"Probar llave\"."
+            : "No se pudo contar: " + err.message, true);
   }
 };
+function faltaLlave(){
+  msg("Falta la llave de Gemini en este celular: abre Ajustes (abajo), pégala en \"Llave de Gemini\" y toca \"Probar llave\".", true);
+  const d = $("gemKey").closest("details"); if(d) d.open = true;
+  $("gemKey").scrollIntoView({ block:"center", behavior:"smooth" }); $("gemKey").focus();
+}
 
 /* ---------- Gemini (desde el celular) ---------- */
 // la llave puede venir de Ajustes o, si no hay, de la que ya está guardada en el Informe de Reuniones (mismo sitio)
@@ -288,10 +298,24 @@ Es para el inventario oficial: revisa dos veces antes de responder, no omitas ni
 }
 function pintarGem(){
   const propia = $("gemKey").value.trim(), k = gemKey();
-  $("gemEstado").innerHTML = propia ? 'Usando la llave de Gemini de este celular ✓'
-    : k ? 'Usando la llave de Gemini guardada en el Informe de Reuniones ✓'
+  $("gemEstado").innerHTML = propia ? 'Usando la llave de Gemini de este celular.'
+    : k ? 'Usando la llave de Gemini guardada en el Informe de Reuniones.'
     : '<b class="n">Falta la llave de Gemini</b> para contar.';
 }
+// prueba la llave y el modelo con una consulta mínima (sin foto)
+$("gemProbar").onclick = async () => {
+  $("gemKey").value = $("gemKey").value.trim(); ls.set("cf-gemkey", $("gemKey").value);
+  const k = gemKey(), el = $("gemEstado");
+  if(!k){ el.innerHTML = '<b class="n">Falta la llave de Gemini.</b>'; return; }
+  el.textContent = "Probando…";
+  try{
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModelo())}`, { headers:{ "x-goog-api-key":k } });
+    el.innerHTML = res.ok ? '<b class="v">✓ La llave sirve</b> y el modelo ' + esc(gemModelo()) + ' existe. Ya puedes contar.'
+      : res.status === 404 ? '<b class="n">La llave sirve, pero el modelo "' + esc(gemModelo()) + '" no existe.</b> Déjalo vacío (usa gemini-2.5-flash).'
+      : (res.status === 400 || res.status === 403) ? '<b class="n">La llave no sirve</b> (o está restringida a otro sitio). Cópiala otra vez de Google AI Studio.'
+      : '<b class="n">Gemini respondió ' + res.status + '.</b> Intenta en un momento.';
+  }catch(e){ el.innerHTML = '<b class="n">No hubo conexión con Gemini.</b> Revisa el internet del celular.'; }
+};
 function revisar(foto, puntos, dudas){
   const W = foto.width, H = foto.height;
   // puntos fuera de la foto (no debería pasar) se descartan
