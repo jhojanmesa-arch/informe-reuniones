@@ -253,31 +253,23 @@ function gemKey(){
 }
 function gemModelo(){ return $("gemModel").value.trim() || "gemini-2.5-flash"; }
 const b64 = url => String(url).replace(/^data:image\/\w+;base64,/, "");
-// Gemini marca puntos como [y, x] de 0 a 1000 (su forma propia de señalar objetos); aquí se pasan a pixeles
+// Gemini detecta objetos con recuadros "box_2d" [ymin, xmin, ymax, xmax] de 0 a 1000 (su formato propio de detección);
+// el punto que se muestra es el centro de cada recuadro. 1ª prueba real (27-nov): pidiéndole PUNTOS y con "pensar"
+// encendido devolvió una cuadrícula inventada (59 en una foto de 32).
 async function contarGemini(env, ref, ejemplo){
   const W = env.c.width, H = env.c.height;
   const texto =
-`Conteo de inventario en una bodega de maquillaje. La PRIMERA imagen es una foto, tomada desde arriba, de un puñado de unidades de la referencia "${ref}" regadas sobre una superficie (una caja, una hoja o una mesa).${ejemplo ? ' La SEGUNDA imagen muestra cómo se ve UNA unidad de ese producto: es solo de ejemplo, no la cuentes.' : ''}
-
-Señala con un punto el centro de CADA unidad del producto en la primera imagen.
-- Un punto por unidad, aunque esté pegada o tocando a otras. Fíjate en las tapas y los cuerpos para separar las que están juntas.
-- Incluye las que estén cortadas por el borde de la foto o parcialmente tapadas, si se ve que son una unidad.
-- NO señales la caja, el papel, la cinta, reflejos, sombras ni objetos que no sean este producto.
-- Cada punto es [y, x] normalizado de 0 a 1000.
-- En "dudas" escribe, corto y en español, si hay unidades encimadas o algo que no puedas distinguir; si no, déjalo vacío.
-Es para el inventario oficial: revisa dos veces antes de responder, no omitas ni repitas unidades.`;
+`Detect every individual unit of the cosmetic product in the FIRST image (a top-down photo of loose units of reference "${ref}" scattered in a box).${ejemplo ? ' The SECOND image only shows what ONE unit looks like; do not detect anything in it.' : ''}
+Each unit is a small tube/bottle with a cap. Output one bounding box per unit, even when units touch each other or lie side by side; separate touching units using their caps and bodies.
+Do NOT detect the box, the paper, tape, shadows, reflections or empty areas. If there are fewer units, return fewer boxes; never guess positions.
+Output a JSON list where each entry contains the 2D bounding box in "box_2d" ([ymin, xmin, ymax, xmax] normalized to 0-1000) and "label": "unidad".`;
   const partes = [{ inline_data:{ mime_type:"image/jpeg", data:b64(env.url) } }];
   if(ejemplo) partes.push({ inline_data:{ mime_type:"image/jpeg", data:b64(ejemplo) } });
   partes.push({ text:texto });
-  const cuerpo = {
-    contents:[{ parts:partes }],
-    generationConfig:{
-      temperature:0, responseMimeType:"application/json",
-      responseSchema:{ type:"OBJECT", properties:{
-        unidades:{ type:"ARRAY", items:{ type:"OBJECT", properties:{ point:{ type:"ARRAY", items:{ type:"INTEGER" } } }, required:["point"] } },
-        dudas:{ type:"STRING" } }, required:["unidades","dudas"] }
-    }
-  };
+  const gc = { temperature:0.5, responseMimeType:"application/json" };
+  // para detectar objetos Google recomienda no "pensar" (en los modelos flash se puede apagar)
+  if(/flash/i.test(gemModelo())) gc.thinkingConfig = { thinkingBudget:0 };
+  const cuerpo = { contents:[{ parts:partes }], generationConfig:gc };
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModelo())}:generateContent`,
     { method:"POST", headers:{ "Content-Type":"application/json", "x-goog-api-key":gemKey() }, body:JSON.stringify(cuerpo) });
   if(!res.ok){
@@ -290,11 +282,30 @@ Es para el inventario oficial: revisa dos veces antes de responder, no omitas ni
   const j = await res.json();
   const txt = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
   if(!txt.trim()) throw new Error("Gemini no devolvió respuesta. Toma otra foto.");
-  let d; try{ d = JSON.parse(txt); }catch(e){ const m = txt.match(/\{[\s\S]*\}/); d = m ? JSON.parse(m[0]) : null; }
-  if(!d) throw new Error("no entendí la respuesta de Gemini. Toma otra foto.");
-  const puntos = (d.unidades || []).map(u => u && u.point).filter(p => Array.isArray(p) && p.length >= 2)
-    .map(([y, x]) => [Math.round(x/1000*W), Math.round(y/1000*H)]);
-  return { puntos, dudas: String(d.dudas || "").slice(0, 300) };
+  let d; try{ d = JSON.parse(txt.replace(/^```(json)?|```$/gm, "")); }catch(e){ const m = txt.match(/\[[\s\S]*\]/); d = m ? JSON.parse(m[0]) : null; }
+  const lista = Array.isArray(d) ? d : (d && (d.unidades || d.boxes || d.detections)) || null;
+  if(!lista) throw new Error("no entendí la respuesta de Gemini. Toma otra foto.");
+  const cajas = lista.map(u => u && (u.box_2d || u.box)).filter(b => Array.isArray(b) && b.length >= 4 && b.every(v => isFinite(+v)))
+    .map(b => b.map(Number)).filter(([y0,x0,y1,x1]) => y1 > y0 && x1 > x0);
+  // recuadros casi iguales = la misma unidad dos veces
+  const unicas = [];
+  cajas.forEach(b => { if(!unicas.some(o => solape(o, b) > 0.7)) unicas.push(b); });
+  const puntos = unicas.map(([y0,x0,y1,x1]) => [Math.round((x0+x1)/2/1000*W), Math.round((y0+y1)/2/1000*H)]);
+  if(pareceCuadricula(unicas)) throw new Error("Gemini devolvió una cuadrícula en vez de las unidades (no las encontró). Toma otra foto más cerca, con buena luz.");
+  return { puntos, dudas: "" };
+}
+function solape(a, b){
+  const iy = Math.min(a[2],b[2]) - Math.max(a[0],b[0]), ix = Math.min(a[3],b[3]) - Math.max(a[1],b[1]);
+  if(iy <= 0 || ix <= 0) return 0;
+  const ar = r => (r[2]-r[0])*(r[3]-r[1]);
+  return iy*ix / Math.min(ar(a), ar(b));
+}
+// respuesta inventada: todas las cajas del mismo tamaño y alineadas en filas y columnas exactas
+function pareceCuadricula(cajas){
+  if(cajas.length < 12) return false;
+  const cx = cajas.map(b => Math.round((b[1]+b[3])/2)), cy = cajas.map(b => Math.round((b[0]+b[2])/2));
+  const distintos = a => new Set(a).size;
+  return distintos(cx) <= Math.ceil(cajas.length/3) && distintos(cy) <= Math.ceil(cajas.length/3);
 }
 function pintarGem(){
   const propia = $("gemKey").value.trim(), k = gemKey();
