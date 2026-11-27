@@ -86,7 +86,7 @@ td.num{text-align:right;font-family:var(--f-num)}
     <datalist id="refs"></datalist>
     <div class="tam">
       <span id="tamTxt">Escribe la referencia.</span>
-      <label class="btn" for="fileTam" id="tamBtn">Aprender tamaño</label>
+      <label class="btn" for="fileTam" id="tamBtn">Foto del producto</label>
       <input type="file" id="fileTam" accept="image/*" capture="environment">
     </div>
   </section>
@@ -130,7 +130,7 @@ td.num{text-align:right;font-family:var(--f-num)}
   <div class="thumbs" id="thumbs"></div>
 
   <div class="result" id="result" hidden></div>
-  <div class="msg" id="msg">1) Escribe quién cuenta y la referencia. 2) Solo la primera vez de cada referencia: 3 a 5 unidades sueltas en la caja → "Aprender tamaño". 3) Echa un puñado, espárcelo en una capa y "Tomar foto del puñado" desde arriba, que salga toda la cartulina. 4) Revisa y "Sumar". 5) Repite. 6) "Enviar conteo".</div>
+  <div class="msg" id="msg">1) Escribe quién cuenta y la referencia. 2) Solo la primera vez de cada referencia: 3 a 5 unidades sueltas en la caja → "Foto del producto" (aprende su color y tamaño). 3) Echa un puñado, espárcelo en una capa y "Tomar foto del puñado" desde arriba, que salga toda la cartulina. 4) Revisa y "Sumar". 5) Repite. 6) "Enviar conteo".</div>
 
   <details>
     <summary>Mis conteos de hoy (<span id="nPend">0</span> sin enviar)</summary>
@@ -152,7 +152,7 @@ td.num{text-align:right;font-family:var(--f-num)}
     <summary>Cómo armar el puesto y contar bien</summary>
     <ol class="tips">
       <li><b>La caja:</b> fondo forrado con cartulina MATE de un solo color, que contraste con el producto: <b>negra</b> para productos claros, de color o transparentes; <b>blanca</b> para productos negros u oscuros.</li>
-      <li><b>Aprender tamaño</b> (una vez por referencia): 3 a 5 unidades SUELTAS y separadas, acostadas, y la foto. Como la cartulina tiene medida fija, sirve aunque luego tomes las fotos un poco más cerca o más lejos.</li>
+      <li><b>Foto del producto</b> (una vez por referencia): 3 a 5 unidades SUELTAS y separadas, acostadas, y la foto. De ahí aprende su COLOR (solo cuenta lo que tenga ese color: el cartón, la cinta y las sombras no) y su TAMAÑO. Como la cartulina tiene medida fija, sirve aunque luego tomes las fotos un poco más cerca o más lejos.</li>
       <li><b>El puñado:</b> échalo y espárcelo con la mano en UNA capa. Pueden tocarse; NO una encima de otra (la de abajo no se ve). Todas acostadas. Que no queden pegadas a la pared de la caja.</li>
       <li><b>La foto:</b> desde ARRIBA, lo más derecha posible, que salga TODA la cartulina con un poco de borde alrededor. Buena luz; que tu sombra no caiga sobre la caja.</li>
       <li><b>Revisa</b> los números: las manchas naranjas son las dudosas. Si ves dos encimadas, descarta la foto, espárcelas y toma otra.</li>
@@ -225,7 +225,7 @@ function buscarCartulina(img, w, h){
       if(i<N-w && m[i+w] && !lab[i+w]){ lab[i+w]=id; pila.push(i+w); } }
     if(a > bestA){ bestA = a; bestId = id; }
   }
-  if(bestA < N*0.12) return null;
+  if(bestA < N*0.05) return null;
   // esquinas = puntos extremos en diagonal
   let e = [[1e9,0,0],[-1e9,0,0],[-1e9,0,0],[1e9,0,0]];   // x+y mín, x−y máx, x+y máx, x−y mín
   for(let i=0;i<N;i++) if(lab[i] === bestId){
@@ -270,7 +270,32 @@ function enderezar(src, sw, sh, q, k){
 }
 function medidaCm(){ const [a,b] = $("medida").value.split("x").map(Number); return [Math.min(a,b), Math.max(a,b)]; }
 
-function analizar(rect, fondo){
+/* ---------- color del producto (se aprende de la foto de unidades sueltas) ---------- */
+// tono 18 × saturación 4 × brillo 4; lo casi gris va todo al tono 0
+const NBIN = 18*4*4;
+function colorBin(r, g, b){
+  const mx = Math.max(r,g,b), mn = Math.min(r,g,b), v = mx/255, s = mx ? (mx-mn)/mx : 0;
+  const sb = Math.min(3, Math.floor(s*4)), vb = Math.min(3, Math.floor(v*4));
+  let hb = 0;
+  if(sb > 0 && mx > mn){ let h; const d = mx-mn;
+    if(mx === r) h = ((g-b)/d + 6) % 6; else if(mx === g) h = (b-r)/d + 2; else h = (r-g)/d + 4;
+    hb = Math.floor(h*3) % 18; }
+  return (hb*4 + sb)*4 + vb;
+}
+// reparte a tonos y brillos vecinos: la misma unidad con otra luz cae a veces en la casilla de al lado
+function suavizar(h){
+  const o = new Float32Array(NBIN);
+  for(let hb=0;hb<18;hb++) for(let sb=0;sb<4;sb++) for(let vb=0;vb<4;vb++){
+    const v = h[(hb*4+sb)*4+vb]; if(!v) continue;
+    const put = (H2, V2, w) => { if(V2<0||V2>3) return; o[(((H2+18)%18)*4+sb)*4+V2] += v*w; };
+    put(hb, vb, 1); put(hb+1, vb, .5); put(hb-1, vb, .5); put(hb, vb+1, .35); put(hb, vb-1, .35);
+  }
+  let mx = 0; for(let i=0;i<NBIN;i++) mx = Math.max(mx, o[i]);
+  for(let i=0;i<NBIN;i++) o[i] /= mx || 1;
+  return Array.from(o, v => +v.toFixed(4));
+}
+
+function analizar(rect, fondo, modelo){
   const W = rect.width, H = rect.height, N = W*H, d = rect.data, sens = +$("sens").value;
   RW = W; RH = H;
   // luz de la cartulina por zonas de 21 × 21: mediana de lo que parece cartulina
@@ -310,8 +335,13 @@ function analizar(rect, fondo){
     const sombra = ratio > 0.45 && ratio < 0.9 && dC < thrC*1.2;
     const sobreOscuro = Y0 < 60 && ratio > 1.7 && dY > 14;
     if(dC > thrC || (dY > thrY && !sombra) || sobreOscuro) fg[i] = 1;
+    // con el producto aprendido: además debe tener SU color (cartón, cinta, sombras y rendijas no cuentan)
+    if(fg[i] && modelo && modelo.h[colorBin(r,g,b)] < modelo.tau) fg[i] = 0;
   }
-  fg = abrir(fg, W, H); fg = rellenar(fg, W, H);
+  const crudo = fg;
+  fg = abrir(fg, W, H);
+  // huecos: con producto aprendido solo se rellenan los chicos (letras, reflejos); las rendijas entre unidades no
+  fg = rellenar(fg, W, H, modelo ? modelo.u*0.25 : 0);
   const lab = new Int32Array(N), manchas = [], pila = [];
   let id = 0; const minA = Math.max(15, N*0.0006);
   for(let s=0;s<N;s++){
@@ -327,7 +357,7 @@ function analizar(rect, fondo){
     }
     if(area >= minA) manchas.push({ id, area, cx:sx/area, cy:sy/area, borde: x0<=1||y0<=1||x1>=W-2||y1>=H-2 });
   }
-  return { lab, manchas, W, H };
+  return { lab, manchas, W, H, crudo };
 }
 function abrir(m, W, H){
   const er = new Uint8Array(m.length), out = new Uint8Array(m.length);
@@ -335,13 +365,22 @@ function abrir(m, W, H){
   for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const i=y*W+x; out[i] = er[i]||er[i-1]||er[i+1]||er[i-W]||er[i+W] ? 1 : 0; }
   return out;
 }
-function rellenar(m, W, H){
-  const fuera = new Uint8Array(m.length), pila = [];
-  const empuja = i => { if(!m[i] && !fuera[i]){ fuera[i]=1; pila.push(i); } };
-  for(let x=0;x<W;x++){ empuja(x); empuja((H-1)*W+x); }
-  for(let y=0;y<H;y++){ empuja(y*W); empuja(y*W+W-1); }
-  while(pila.length){ const i = pila.pop(), x = i%W; if(x>0) empuja(i-1); if(x<W-1) empuja(i+1); if(i>=W) empuja(i-W); if(i<m.length-W) empuja(i+W); }
-  const out = new Uint8Array(m.length); for(let i=0;i<m.length;i++) out[i] = fuera[i] ? 0 : 1; return out;
+// rellena los huecos encerrados; con maxA > 0 solo los de menos de maxA pixeles
+function rellenar(m, W, H, maxA){
+  const N = m.length, lab = new Int32Array(N), out = m.slice(), pila = [];
+  let id = 0;
+  for(let s=0;s<N;s++){
+    if(m[s] || lab[s]) continue;
+    id++; const px = []; let toca = false; pila.push(s); lab[s] = id;
+    while(pila.length){ const i = pila.pop(), x = i%W, y = (i/W)|0; px.push(i);
+      if(x===0 || y===0 || x===W-1 || y===H-1) toca = true;
+      if(x>0 && !m[i-1] && !lab[i-1]){ lab[i-1]=id; pila.push(i-1); }
+      if(x<W-1 && !m[i+1] && !lab[i+1]){ lab[i+1]=id; pila.push(i+1); }
+      if(y>0 && !m[i-W] && !lab[i-W]){ lab[i-W]=id; pila.push(i-W); }
+      if(y<H-1 && !m[i+W] && !lab[i+W]){ lab[i+W]=id; pila.push(i+W); } }
+    if(!toca && (!maxA || px.length <= maxA)) px.forEach(i => out[i] = 1);
+  }
+  return out;
 }
 function contarManchas(res, u){
   res.manchas.forEach(m => {
@@ -355,7 +394,7 @@ function contarManchas(res, u){
 
 /* ---------- de la foto al conteo ---------- */
 // imagen (de la cámara o de una prueba) → { foto enderezada, manchas } o un error que se le explica a la persona
-function procesar(fuente, fw, fh){
+function procesar(fuente, fw, fh, modelo){
   const s = Math.min(1, 900/Math.max(fw, fh)), w = Math.round(fw*s), h = Math.round(fh*s);
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   const x = c.getContext("2d", { willReadFrequently:true }); x.drawImage(fuente, 0, 0, w, h);
@@ -363,31 +402,36 @@ function procesar(fuente, fw, fh){
   const cart = buscarCartulina(img, w, h);
   if(!cart) return { error:"No encontré la cartulina. Toma la foto desde arriba, que salga TODA la cartulina con un poco de borde alrededor." };
   const enBorde = cart.q.filter(([a,b]) => a <= 1 || b <= 1 || a >= w-2 || b >= h-2).length;
-  if(enBorde >= 3) return { error:"No veo el borde de la cartulina: o la foto está muy cerca, o la mesa es del mismo color. Aléjate un poco y que se vea el borde de la caja alrededor." };
+  if(enBorde >= 3) return { error:"No encontré bien la cartulina. Que la cartulina llene casi toda la foto, con solo un poco de borde de la caja alrededor (ni muy cerca ni muy lejos)." };
   if(cart.lleno < 0.6) return { error:"No logré ver la cartulina completa como un rectángulo. Que salga entera, con borde alrededor, y sin la mano encima." };
   const rect = enderezar(img, w, h, cart.q, 1);
-  const res = analizar(rect, cart.fondo);
+  const res = analizar(rect, cart.fondo, modelo);
   // foto para revisar y de evidencia, al doble de resolución
   const s2 = Math.min(1, 1800/Math.max(fw, fh)), w2 = Math.round(fw*s2), h2 = Math.round(fh*s2);
   const c2 = document.createElement("canvas"); c2.width = w2; c2.height = h2;
   const x2 = c2.getContext("2d", { willReadFrequently:true }); x2.drawImage(fuente, 0, 0, w2, h2);
   const k = w2/w, grande = enderezar(x2.getImageData(0,0,w2,h2), w2, h2, cart.q.map(([a,b]) => [a*k, b*k]), 2);
   const foto = document.createElement("canvas"); foto.width = grande.width; foto.height = grande.height; foto.getContext("2d").putImageData(grande, 0, 0);
-  return { foto, res, tocaBorde: cart.tocaBorde };
+  return { foto, res, rect, fondo: cart.fondo, tocaBorde: cart.tocaBorde };
 }
+// la foto derecha como se tomó: <img> respeta la orientación del iPhone; createImageBitmap a veces no
 async function leerArchivo(f){
-  try{ return await createImageBitmap(f, { imageOrientation:"from-image" }); }
-  catch(e){ return await new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = mal; im.src = URL.createObjectURL(f); }); }
+  try{
+    return await new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = mal; im.src = URL.createObjectURL(f); });
+  }catch(e){ return await createImageBitmap(f, { imageOrientation:"from-image" }); }
 }
+const anchoDe = im => im.naturalWidth || im.width, altoDe = im => im.naturalHeight || im.height;
 
 /* ---------- tamaño de la unidad (por referencia, en área de cartulina) ---------- */
-function unidadDe(ref){ return ls.get("cf-unidad2", {})[ref] || null; }
+// lo aprendido de cada referencia: { u: área de una unidad, h: colores del producto, tau: qué tan parecido debe ser un color }
+function modeloDe(ref){ const m = ls.get("cf-prod", {})[ref]; return m && m.h && m.u ? m : null; }
+function unidadDe(ref){ const m = modeloDe(ref); return m ? m.u : null; }
 function pintarTam(){
   const ref = up($("referencia").value), u = unidadDe(ref);
   $("tamTxt").innerHTML = !ref ? "Escribe la referencia."
-    : u ? `<b class="ok">Tamaño de ${esc(ref)} aprendido ✓</b> Si cambia el empaque, apréndelo otra vez.`
-        : `<b class="warn">Falta aprender el tamaño de ${esc(ref)}:</b> 3 a 5 unidades SUELTAS en la caja y toca "Aprender tamaño".`;
-  $("tamBtn").textContent = u ? "Aprender otra vez" : "Aprender tamaño";
+    : u ? `<b class="ok">Producto ${esc(ref)} aprendido ✓</b> (color y tamaño). Si cambia el empaque o la cartulina, apréndelo otra vez.`
+        : `<b class="warn">Falta enseñarle el producto ${esc(ref)}:</b> 3 a 5 unidades SUELTAS y separadas en la caja y toca "Foto del producto".`;
+  $("tamBtn").textContent = u ? "Enseñar otra vez" : "Foto del producto";
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 $("referencia").addEventListener("input", pintarTam);
@@ -397,18 +441,29 @@ $("fileTam").onchange = async e => {
   if(!ref){ msg("Escribe primero la referencia: el tamaño se guarda por referencia.", true); return; }
   msg("Midiendo…");
   try{
-    const im = await leerArchivo(f); aprenderDe(im, im.width, im.height, ref);
+    const im = await leerArchivo(f); aprenderDe(im, anchoDe(im), altoDe(im), ref);
   }catch(err){ msg("No pude abrir la foto. Toma otra.", true); }
 };
 function aprenderDe(fuente, fw, fh, ref){
-  const r = procesar(fuente, fw, fh);
+  const r = procesar(fuente, fw, fh, null);
   if(r.error){ msg(r.error, true); return false; }
   const m = r.res.manchas.filter(x => !x.borde);
   if(m.length < 2){ msg("No veo unidades sueltas. Pon 3 a 5 separadas en la cartulina y toma otra foto.", true); return false; }
-  const areas = m.map(x => x.area), med = mediana(areas), sueltas = areas.filter(a => a > med*0.7 && a < med*1.35);
+  const med = mediana(m.map(x => x.area)), sueltas = m.filter(x => x.area > med*0.7 && x.area < med*1.35);
   if(sueltas.length < 2 || sueltas.length < m.length*0.6){ msg("Las unidades se ven de tamaños muy distintos: sepáralas bien, todas acostadas, y toma otra foto.", true); return false; }
-  const t = ls.get("cf-unidad2", {}); t[ref] = sueltas.reduce((a,b)=>a+b,0)/sueltas.length; ls.set("cf-unidad2", t);
-  pintarTam(); msg(`Tamaño aprendido con ${sueltas.length} unidades. Retíralas y echa el primer puñado.`);
+  // 1) colores del producto = lo que no es cartulina dentro de las unidades sueltas
+  const ids = new Set(sueltas.map(x => x.id)), d = r.rect.data, lab = r.res.lab, crudo = r.res.crudo, cuenta = new Float32Array(NBIN), bins = [];
+  for(let i=0;i<lab.length;i++) if(ids.has(lab[i]) && crudo[i]){ const b = colorBin(d[4*i], d[4*i+1], d[4*i+2]); cuenta[b]++; bins.push(b); }
+  const h = suavizar(cuenta);
+  // umbral: que pase el 95 % de los pixeles del propio producto, con margen
+  const pr = bins.map(b => h[b]).sort((a,b) => a-b), tau = Math.max(0.004, pr[Math.floor(pr.length*0.05)]*0.6);
+  // 2) tamaño de una unidad medido IGUAL que al contar (solo pixeles con color de producto)
+  const prueba = analizar(r.rect, r.fondo, { h, tau, u: med });
+  const m2 = prueba.manchas.filter(x => !x.borde), med2 = mediana(m2.map(x => x.area)), s2 = m2.filter(x => x.area > med2*0.7 && x.area < med2*1.35);
+  if(s2.length < 2){ msg("No logré medir las unidades con su color. Toma otra foto con más luz.", true); return false; }
+  const u = s2.reduce((a,x) => a + x.area, 0)/s2.length;
+  const t = ls.get("cf-prod", {}); t[ref] = { u, h, tau }; ls.set("cf-prod", t);
+  pintarTam(); msg(`Producto aprendido con ${s2.length} unidades (color y tamaño). Retíralas y echa el primer puñado.`);
   return true;
 }
 
@@ -418,17 +473,17 @@ $("fileFoto").onchange = async e => {
   if(P.revision){ msg("Primero suma o descarta la foto que estás revisando.", true); return; }
   $("revisar").hidden = false; $("trabajando").hidden = false; $("revCuerpo").hidden = true;
   await new Promise(r => setTimeout(r, 30));
-  try{ const im = await leerArchivo(f); revisarFoto(im, im.width, im.height); }
+  try{ const im = await leerArchivo(f); revisarFoto(im, anchoDe(im), altoDe(im)); }
   catch(err){ $("revisar").hidden = true; msg("No pude abrir la foto. Toma otra.", true); }
 };
 function revisarFoto(fuente, fw, fh){
-  const ref = up($("referencia").value), u = unidadDe(ref);
-  const r = procesar(fuente, fw, fh);
+  const ref = up($("referencia").value), modelo = modeloDe(ref), u = modelo ? modelo.u : null;
+  const r = procesar(fuente, fw, fh, modelo);
   $("trabajando").hidden = true;
   if(r.error){ $("revisar").hidden = true; msg(r.error, true); return false; }
   contarManchas(r.res, u);
   let alerta = [];
-  if(!u) alerta.push(`Sin tamaño aprendido de ${ref || "esta referencia"}: cada mancha cuenta como 1 y las pegadas cuentan mal. Toca "Aprender tamaño".`);
+  if(!u) alerta.push(`Falta la foto del producto ${ref || ""}: cuenta TODO lo que no sea cartulina y las pegadas cuentan mal. Toca "Foto del producto".`);
   else if(r.res.manchas.some(m => m.duda)) alerta.push("Hay manchas dudosas (naranja): pegadas o una encima de otra. Revísalas; si hay encimadas, descarta, espárcelas y toma otra.");
   if(r.res.manchas.some(m => m.borde)) alerta.push("Hay producto pegado al borde de la cartulina: puede quedar medio afuera. Mejor sepáralo de la pared.");
   if(r.tocaBorde) alerta.push("La cartulina toca el borde de la foto: aléjate un poco para que salga entera.");
@@ -613,7 +668,7 @@ $("persona").onchange = () => ls.set("ci-persona", $("persona").value.trim());
   const upd = () => { $(o).textContent = $(i).value + u; ls.set("cf-"+i, $(i).value); }; $(i).oninput = upd; upd();
 });
 $("medida").value = ls.get("cf-medida", "35x45");
-$("medida").onchange = () => { ls.set("cf-medida", $("medida").value); ls.set("cf-unidad2", {}); pintarTam(); msg("Cambiaste la medida: hay que volver a aprender el tamaño de cada referencia.", true); };
+$("medida").onchange = () => { ls.set("cf-medida", $("medida").value); ls.set("cf-prod", {}); pintarTam(); msg("Cambiaste la medida: hay que volver a enseñar cada producto.", true); };
 function msg(t,err){ $("msg").textContent=t; $("msg").classList.toggle("err",!!err); }
 const API_POR_DEFECTO = "";
 $("api").value = ls.get("ci-api", "") || API_POR_DEFECTO;
