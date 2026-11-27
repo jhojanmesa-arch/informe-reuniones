@@ -6,7 +6,7 @@
 <title>Conteo por Foto ANI-K</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@700&display=swap">
 <style>
-/* Pantalla de operación en el celular: datos → cámara sobre la zona → foto de cada puñado → total y Enviar. Oscuro fijo. */
+/* Pantalla de operación en el celular: datos → foto del puñado → revisar números → total y Enviar. Oscuro fijo. */
 :root{
   --bg:#0d1419; --surface:#162029; --line:#2a3946; --fg:#e8eef3; --muted:#93a3b1;
   --accent:#4fb3d4; --hot:#ff8f3d; --ok:#4cd08a; --warn:#e0b04a; --bad:#f07a72;
@@ -28,33 +28,29 @@ a{color:var(--accent)}
 .field span{color:var(--muted)}
 input[type=text],select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%}
 input.big{font-size:1.05rem;font-weight:600;text-transform:uppercase}
-.pasos{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.estado{font-size:.88rem;color:var(--muted);flex-basis:100%}
-.estado b.ok{color:var(--ok)} .estado b.warn{color:var(--warn)}
-.stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3;max-width:100%;max-height:70vh;margin:0 auto;width:100%;touch-action:manipulation}
-.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
-.stage canvas{position:absolute;inset:0;width:100%;height:100%}
-.stage .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
-.aviso{position:absolute;left:8px;right:8px;top:8px;background:rgba(13,20,25,.88);border:1px solid var(--hot);color:var(--fg);border-radius:8px;padding:8px 10px;font-size:.9rem;font-weight:600;text-align:center}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.tam{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:.9rem;color:var(--muted)}
+.tam b.ok{color:var(--ok)} .tam b.warn{color:var(--warn)}
+.tam span{flex:1;min-width:200px}
 .counter{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .counter .n{font-family:var(--f-num);font-size:4rem;line-height:1;font-variant-numeric:tabular-nums;min-width:2ch}
 .counter .side{display:flex;flex-direction:column;gap:2px;color:var(--muted);font-size:.88rem;min-width:0}
 .counter .side b{color:var(--fg)}
-.counter .grow{flex:1}
-.pill{font-size:.8rem;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid currentColor}
-.pill.idle{color:var(--muted)} .pill.busy{color:var(--hot)} .pill.ok{color:var(--ok)} .pill.bad{color:var(--bad)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button,label.btn{font:inherit;font-weight:600;border-radius:8px;padding:10px 14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+button,label.btn{font:inherit;font-weight:600;border-radius:8px;padding:10px 14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#06141b}
-button.tanda{background:var(--hot);border-color:var(--hot);color:#1a0d02;font-size:1.1rem;padding:14px 22px;flex:1}
+label.foto{background:var(--hot);border-color:var(--hot);color:#1a0d02;font-size:1.15rem;padding:16px 22px;flex:1;min-width:220px}
+label.foto svg{width:24px;height:24px}
 button.send{background:var(--ok);border-color:var(--ok);color:#06180e;font-size:1.05rem;padding:12px 20px}
 button.mini{font-family:var(--f-num);font-size:1.1rem;padding:8px 14px}
 button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
-.revisar{border:2px solid var(--hot);border-radius:10px;padding:12px 14px;background:var(--surface);display:flex;flex-direction:column;gap:10px}
+.revisar{border:2px solid var(--hot);border-radius:10px;padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:10px}
 .revisar p{margin:0}
-.revisar .big{font-family:var(--f-num);font-size:1.6rem}
+.revisar .big{font-family:var(--f-num);font-size:1.8rem}
 .revisar .alerta{color:var(--warn);font-weight:600}
+.revisar canvas{width:100%;height:auto;border-radius:8px;background:#000;touch-action:manipulation;display:block}
+.trabajando{color:var(--muted);font-weight:600;text-align:center;padding:24px}
 .thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .thumbs figure{margin:0;flex:none;text-align:center;font-size:.8rem;color:var(--muted)}
 .thumbs img{height:72px;border-radius:6px;border:1px solid var(--line);display:block}
@@ -88,30 +84,34 @@ td.num{text-align:right;font-family:var(--f-num)}
       <label class="field"><span>Referencia</span><input type="text" id="referencia" class="big" list="refs" placeholder="Ej. CORR-T2" autocomplete="off"></label>
     </div>
     <datalist id="refs"></datalist>
-    <div class="pasos">
-      <button type="button" id="zonaBtn" disabled>1 · Marcar zona</button>
-      <button type="button" id="vaciaBtn" disabled>Leer zona vacía</button>
-      <button type="button" id="tamBtn" disabled>2 · Aprender tamaño</button>
-      <span class="estado" id="estado">Primero enciende la cámara.</span>
+    <div class="tam">
+      <span id="tamTxt">Escribe la referencia.</span>
+      <label class="btn" for="fileTam" id="tamBtn">Aprender tamaño</label>
+      <input type="file" id="fileTam" accept="image/*" capture="environment">
     </div>
   </section>
 
-  <div class="stage" id="stage">
-    <video id="video" playsinline muted autoplay></video>
-    <canvas id="overlay"></canvas>
-    <div class="empty" id="empty">Celular FIJO arriba de la mesa, mirando hacia abajo, que se vea toda la zona. Toca <b>&nbsp;Encender cámara</b>.</div>
-    <div class="aviso" id="aviso" hidden></div>
+  <div class="row">
+    <label class="btn foto" for="fileFoto" id="fotoBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      Tomar foto del puñado
+    </label>
+    <input type="file" id="fileFoto" accept="image/*" capture="environment">
   </div>
 
   <div class="revisar" id="revisar" hidden>
-    <p>En esta foto: <span class="big" id="revN">0</span> unidades</p>
-    <p class="alerta" id="revAlerta" hidden></p>
-    <p style="color:var(--muted);font-size:.9rem">Cada mancha tiene su número. Naranja = dudosa (unidades pegadas o encimadas): revísala. Toca una mancha para cambiar su número (sube de a 1 y vuelve a 0).</p>
-    <div class="row">
-      <button class="send" id="okTanda">Sumar</button>
-      <button class="mini" id="revMenos" aria-label="Restar uno">−1</button>
-      <button class="mini" id="revMas" aria-label="Sumar uno">+1</button>
-      <button id="cancelTanda">Cancelar</button>
+    <div class="trabajando" id="trabajando" hidden>Contando…</div>
+    <div id="revCuerpo">
+      <p>En esta foto: <span class="big" id="revN">0</span> unidades</p>
+      <p class="alerta" id="revAlerta" hidden></p>
+      <canvas id="revCanvas" aria-label="Foto del puñado con el número de cada mancha"></canvas>
+      <p style="color:var(--muted);font-size:.88rem;margin-top:8px">Cada mancha lleva su número. <b style="color:var(--hot)">Naranja</b> = dudosa (pegadas o encimadas): revísala. Toca una mancha para cambiar su número (sube de a 1 y vuelve a 0).</p>
+      <div class="row" style="margin-top:8px">
+        <button class="send" id="okTanda">Sumar</button>
+        <button class="mini" id="revMenos" aria-label="Restar uno">−1</button>
+        <button class="mini" id="revMas" aria-label="Sumar uno">+1</button>
+        <button id="cancelTanda">Descartar foto</button>
+      </div>
     </div>
   </div>
 
@@ -121,24 +121,16 @@ td.num{text-align:right;font-family:var(--f-num)}
       <span>unidades en total</span>
       <span>Puñados: <b id="nTandas">0</b> <span id="detTandas"></span></span>
     </div>
-    <div class="grow"></div>
-    <span class="pill idle" id="pill">Detenido</span>
   </section>
 
   <div class="row">
-    <button class="tanda" id="tandaBtn" disabled>Contar puñado</button>
-    <button id="deshacerBtn" disabled>Quitar último</button>
+    <button id="deshacerBtn" disabled>Quitar último puñado</button>
     <button class="send" id="sendBtn">Enviar conteo</button>
   </div>
   <div class="thumbs" id="thumbs"></div>
 
   <div class="result" id="result" hidden></div>
-
-  <div class="row">
-    <button class="primary" id="camBtn">Encender cámara</button>
-    <a href="movimiento.html">Modo en movimiento (rampa, ya no se recomienda)</a>
-  </div>
-  <div class="msg" id="msg">1) Escribe quién cuenta y la referencia. 2) Enciende la cámara y marca la zona (vacía). 3) Pon 3 a 5 unidades SUELTAS y toca "Aprender tamaño". 4) Echa un puñado, espárcelo en una capa, saca la mano y toca "Contar puñado". 5) Retira y repite. 6) "Enviar conteo".</div>
+  <div class="msg" id="msg">1) Escribe quién cuenta y la referencia. 2) Solo la primera vez de cada referencia: 3 a 5 unidades sueltas en la caja → "Aprender tamaño". 3) Echa un puñado, espárcelo en una capa y "Tomar foto del puñado" desde arriba, que salga toda la cartulina. 4) Revisa y "Sumar". 5) Repite. 6) "Enviar conteo".</div>
 
   <details>
     <summary>Mis conteos de hoy (<span id="nPend">0</span> sin enviar)</summary>
@@ -152,35 +144,29 @@ td.num{text-align:right;font-family:var(--f-num)}
       <label class="field"><span>Dirección del servidor (/exec)</span><input type="text" id="api" placeholder="https://script.google.com/macros/s/…/exec"></label>
       <label class="field"><span>Clave (si el servidor tiene una)</span><input type="text" id="clave" autocomplete="off"></label>
       <label class="field"><span>Sensibilidad: <b id="sensV">5</b></span><input type="range" id="sens" min="1" max="10" value="5"></label>
-      <label class="field"><span>Sonido</span><select id="beep"><option value="1">Sí</option><option value="0">No</option></select></label>
+      <label class="field"><span>Medida de la cartulina (cm)</span><select id="medida"><option value="35x45">35 × 45</option><option value="30x40">30 × 40</option><option value="40x60">40 × 60</option><option value="50x70">50 × 70</option></select></label>
     </div>
   </details>
 
   <details>
     <summary>Cómo armar el puesto y contar bien</summary>
     <ol class="tips">
-      <li><b>Zona:</b> una cartulina o tapete MATE de un color que contraste con el producto (negra para productos claros o transparentes; blanca para productos oscuros). Sin brillo y sin dibujos.</li>
-      <li><b>Celular FIJO</b> arriba de la zona (soporte, o apoyado en algo), mirando hacia abajo. Si se mueve, vuelve a marcar la zona.</li>
-      <li><b>Marcar zona</b> con la zona VACÍA: toca sus 4 esquinas en orden (arriba-izquierda, arriba-derecha, abajo-derecha, abajo-izquierda).</li>
-      <li><b>Aprender tamaño</b> (una vez por referencia): 3 a 5 unidades SUELTAS, separadas y acostadas. Con eso sabe cuánto ocupa una unidad.</li>
-      <li><b>El puñado:</b> échalo y espárcelo con la mano en UNA capa. Pueden tocarse; lo que NO se puede es una unidad encima de otra (la cámara no ve la de abajo). Todas acostadas igual: una parada se ve más pequeña.</li>
-      <li><b>Saca la mano</b> antes de "Contar puñado". Revisa los números: las manchas naranjas son las dudosas.</li>
-      <li><b>Retira todo</b> antes del siguiente puñado. Las fotos de cada puñado se guardan con el conteo para revisarlas si los dos conteos no coinciden.</li>
+      <li><b>La caja:</b> fondo forrado con cartulina MATE de un solo color, que contraste con el producto: <b>negra</b> para productos claros, de color o transparentes; <b>blanca</b> para productos negros u oscuros.</li>
+      <li><b>Aprender tamaño</b> (una vez por referencia): 3 a 5 unidades SUELTAS y separadas, acostadas, y la foto. Como la cartulina tiene medida fija, sirve aunque luego tomes las fotos un poco más cerca o más lejos.</li>
+      <li><b>El puñado:</b> échalo y espárcelo con la mano en UNA capa. Pueden tocarse; NO una encima de otra (la de abajo no se ve). Todas acostadas. Que no queden pegadas a la pared de la caja.</li>
+      <li><b>La foto:</b> desde ARRIBA, lo más derecha posible, que salga TODA la cartulina con un poco de borde alrededor. Buena luz; que tu sombra no caiga sobre la caja.</li>
+      <li><b>Revisa</b> los números: las manchas naranjas son las dudosas. Si ves dos encimadas, descarta la foto, espárcelas y toma otra.</li>
+      <li><b>Retira todo</b> antes del siguiente puñado. Las fotos se guardan con el conteo para revisarlas si los dos conteos no coinciden.</li>
     </ol>
   </details>
+  <div class="row"><a href="movimiento.html">Modo en movimiento (rampa, ya no se recomienda)</a></div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-const video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d");
-const AW = 960; let AH = 720;            // cuadro de la cámara que se analiza
-let RW = 360, RH = 270;                  // la zona vista "desde arriba" (enderezada)
-const work = document.createElement("canvas"), wctx = work.getContext("2d", { willReadFrequently:true });
-const P = {
-  running:false, corners:null, marcando:null, map:null, idx:null,
-  ref:null, refY:null, prevY:null, mov:true, movZona:0, parches:null,
-  unidad:null, res:null, revision:null, total:0, ajustes:0, tandas:[], ultEval:0, vioVacia:true
-};
+const LARGO = 420;                         // la cartulina enderezada mide 420 px por el lado largo
+let RW = 420, RH = 327;
+const P = { total:0, ajustes:0, tandas:[], revision:null };
 
 /* ---------- almacenamiento local seguro ---------- */
 const mem = {};
@@ -188,8 +174,10 @@ const ls = {
   get(k, d){ try{ const v = localStorage.getItem(k); if(v !== null) return JSON.parse(v); }catch(e){} return k in mem ? JSON.parse(mem[k]) : d; },
   set(k, v){ mem[k] = JSON.stringify(v); try{ localStorage.setItem(k, mem[k]); return true; }catch(e){ return false; } }
 };
+const mediana = a => { if(!a.length) return 0; const s = Array.from(a).sort((x,y)=>x-y); return s[s.length>>1]; };
+const lum = (r,g,b) => .299*r + .587*g + .114*b;
 
-/* ---------- geometría: de la zona (u,v en 0…1) a la imagen ---------- */
+/* ---------- geometría ---------- */
 // esquinas en orden: arriba-izq, arriba-der, abajo-der, abajo-izq
 function homografia(p){
   const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] = p;
@@ -199,380 +187,319 @@ function homografia(p){
   const a = x1-x0+g*x1, b = x3-x0+h*x3, c = x0, d = y1-y0+g*y1, e = y3-y0+h*y3, f = y0;
   return (u,v) => { const w = g*u + h*v + 1; return [(a*u+b*v+c)/w, (d*u+e*v+f)/w]; };
 }
-// tabla: cada pixel de la zona enderezada → pixel de la cámara
-function prepararZona(){
-  const c = P.corners.map(([x,y]) => [x*AW, y*AH]);
-  const lado = (p,q) => Math.hypot(p[0]-q[0], p[1]-q[1]);
-  const ancho = (lado(c[0],c[1]) + lado(c[3],c[2]))/2, alto = (lado(c[0],c[3]) + lado(c[1],c[2]))/2;
-  const asp = Math.min(3, Math.max(1/3, alto/ancho));
-  RW = asp <= 1 ? 400 : Math.round(400/asp); RH = Math.round(RW*asp);
-  const m = homografia(c), idx = new Int32Array(RW*RH);
-  for(let y=0;y<RH;y++) for(let x=0;x<RW;x++){
-    const [px,py] = m((x+.5)/RW, (y+.5)/RH);
-    const xi = Math.min(AW-1, Math.max(0, Math.round(px))), yi = Math.min(AH-1, Math.max(0, Math.round(py)));
-    idx[y*RW+x] = (yi*AW + xi)*4;
-  }
-  P.map = m; P.idx = idx; P.ref = null; P.res = null; P.prevY = null;
-}
-
-/* ---------- lectura ---------- */
-function leer(){
-  wctx.drawImage(video, 0, 0, AW, AH);
-  const d = wctx.getImageData(0, 0, AW, AH).data, N = RW*RH;
-  const rgb = new Float32Array(N*3), Y = new Float32Array(N);
-  for(let i=0;i<N;i++){ const o = P.idx[i]; rgb[3*i]=d[o]; rgb[3*i+1]=d[o+1]; rgb[3*i+2]=d[o+2]; Y[i] = .299*d[o]+.587*d[o+1]+.114*d[o+2]; }
-  return { rgb, Y, d };
-}
-function parches(d){
-  return P.corners.map(([u,v]) => {
-    const cx = Math.round(u*AW), cy = Math.round(v*AH), idx = [], Y = [];
-    for(let y=cy-10; y<=cy+10; y+=2) for(let x=cx-10; x<=cx+10; x+=2){
-      if(x<0||y<0||x>=AW||y>=AH) continue; const o = (y*AW+x)*4; idx.push(o); Y.push(.299*d[o]+.587*d[o+1]+.114*d[o+2]);
-    }
-    return { idx, Y };
-  });
-}
-const mediana = a => { if(!a.length) return 0; const s = Array.from(a).sort((x,y)=>x-y); return s[s.length>>1]; };
 
 /*
- * Producto = lo que es distinto de la zona vacía.
- * - Cambio de luz del celular: nuevo ≈ A·vacío + B, ajustado con toda la zona (el producto ocupa la minoría) descartando lo que no encaja.
- * - Sombra = más oscuro pero del MISMO color → no es producto.
- * - Manchas → cada una se cuenta por su ÁREA ÷ área de una unidad (así cuentan las unidades pegadas).
+ * 1) Buscar la cartulina en la foto: es el color que más se repite en el centro y forma una mancha grande;
+ *    sus 4 esquinas son los puntos extremos de esa mancha.
+ * 2) Enderezarla (vista desde arriba, medida fija): así el tamaño de una unidad no depende de qué tan cerca se tomó la foto.
+ * 3) Producto = lo que no es cartulina. La luz de la cartulina se mide por zonas (una foto a mano tiene luz desigual).
+ * 4) Cada mancha cuenta por su ÁREA ÷ área de una unidad.
  */
-function analizar(cur){
-  const N = RW*RH, sens = +$("sens").value;
-  // ajuste de luz con muestras de toda la zona
-  let A = 1, B = 0; const st = 5, xs = [], ys = [];
-  for(let i=0;i<N;i+=st){ xs.push(P.refY[i]); ys.push(cur.Y[i]); }
-  // + los alrededores de las esquinas (borde de la caja, mesa): dan tonos distintos y el ajuste sale firme aunque la zona sea de un solo color
-  P.parches.forEach(pa => pa.idx.forEach((o,i) => { for(let r=0;r<3;r++){ xs.push(pa.Y[i]); ys.push(.299*cur.d[o]+.587*cur.d[o+1]+.114*cur.d[o+2]); } }));
-  let usar = xs.map(() => true);
-  for(let it=0; it<3; it++){
-    let n=0, mx=0, my=0; for(let i=0;i<xs.length;i++) if(usar[i]){ mx+=xs[i]; my+=ys[i]; n++; }
-    if(n < 30) break; mx/=n; my/=n;
-    let sxy=0, sxx=0; for(let i=0;i<xs.length;i++) if(usar[i]){ sxy+=(xs[i]-mx)*(ys[i]-my); sxx+=(xs[i]-mx)**2; }
-    // con poca variedad de tonos la pendiente no es confiable: solo un factor (exposición)
-    if(sxx/n > 150){ A = Math.min(2, Math.max(0.5, sxy/sxx)); B = my - A*mx; }
-    else { A = mx > 5 ? Math.min(2, Math.max(0.5, my/mx)) : 1; B = 0; }
-    const res = xs.map((x,i) => Math.abs(ys[i] - (A*x + B)));
-    const lim = Math.max(8, 2.5*mediana(res.filter((r,i)=>usar[i])));
-    usar = res.map(r => r <= lim);
+function buscarCartulina(img, w, h){
+  const d = img.data, N = w*h;
+  // color que más se repite en el 60 % del centro (cubos de 16 niveles por canal)
+  const cnt = new Map();
+  for(let y=Math.round(h*.2); y<h*.8; y+=2) for(let x=Math.round(w*.2); x<w*.8; x+=2){
+    const o = (y*w+x)*4, k = (d[o]>>4)<<8 | (d[o+1]>>4)<<4 | (d[o+2]>>4); cnt.set(k, (cnt.get(k)||0) + 1);
   }
-  const thrY = 64 - sens*4, thrC = 0.09 - sens*0.006;
-  let fg = new Uint8Array(N);
-  for(let i=0;i<N;i++){
-    const r = cur.rgb[3*i], g = cur.rgb[3*i+1], b = cur.rgb[3*i+2];
-    const r0 = A*P.ref[3*i]+B, g0 = A*P.ref[3*i+1]+B, b0 = A*P.ref[3*i+2]+B;
-    const Y0 = A*P.refY[i]+B, s1 = r+g+b+1, s0 = r0+g0+b0+1;
-    // el color en proporciones solo vale si hay luz suficiente en alguno de los dos (en lo muy oscuro es puro ruido)
-    const dC = (Math.max(cur.Y[i], Y0) > 35 && Math.min(cur.Y[i], Y0) > 8) ? Math.abs(r/s1 - r0/s0) + Math.abs(g/s1 - g0/s0) : 0;
-    const ratio = cur.Y[i] / Math.max(1, Y0), dY = Math.abs(cur.Y[i] - Y0);
-    const sombra = ratio > 0.45 && ratio < 0.9 && dC < thrC*1.2;
-    // fondo oscuro: un producto oscuro (vino, café) se nota porque es varias veces más claro que el fondo
-    const sobreOscuro = Y0 < 45 && ratio > 1.7 && dY > 12;
-    if(dC > thrC || (dY > thrY && !sombra) || sobreOscuro) fg[i] = 1;
+  let best = 0, bk = 0; cnt.forEach((v,k) => { if(v > best){ best = v; bk = k; } });
+  // color promedio de ese cubo y sus vecinos
+  let sr=0, sg=0, sb=0, n=0;
+  for(let y=Math.round(h*.2); y<h*.8; y+=2) for(let x=Math.round(w*.2); x<w*.8; x+=2){
+    const o = (y*w+x)*4;
+    if(Math.abs((d[o]>>4) - (bk>>8)) <= 1 && Math.abs((d[o+1]>>4) - ((bk>>4)&15)) <= 1 && Math.abs((d[o+2]>>4) - (bk&15)) <= 1){ sr+=d[o]; sg+=d[o+1]; sb+=d[o+2]; n++; }
   }
-  fg = abrir(fg); fg = rellenar(fg);
-  // manchas
-  const lab = new Int32Array(N), manchas = [], pila = [];
-  let id = 0; const minA = Math.max(12, (P.unidad||400)*0.25);
+  const fondo = [sr/n, sg/n, sb/n];
+  const parece = esFondo(fondo, true);   // estricto: que no se confunda con la mesa o la pared de la caja
+  const m = new Uint8Array(N);
+  for(let i=0;i<N;i++) m[i] = parece(d[4*i], d[4*i+1], d[4*i+2]) ? 1 : 0;
+  // la mancha de fondo más grande
+  const lab = new Int32Array(N), pila = []; let id = 0, bestA = 0, bestId = 0;
   for(let s=0;s<N;s++){
-    if(!fg[s] || lab[s]) continue;
-    id++; let area=0, sx=0, sy=0, x0=RW, y0=RH, x1=0, y1=0; pila.push(s); lab[s]=id;
-    while(pila.length){
-      const i = pila.pop(), x = i%RW, y = (i/RW)|0; area++; sx+=x; sy+=y;
-      if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
-      if(x>0 && fg[i-1] && !lab[i-1]){ lab[i-1]=id; pila.push(i-1); }
-      if(x<RW-1 && fg[i+1] && !lab[i+1]){ lab[i+1]=id; pila.push(i+1); }
-      if(y>0 && fg[i-RW] && !lab[i-RW]){ lab[i-RW]=id; pila.push(i-RW); }
-      if(y<RH-1 && fg[i+RW] && !lab[i+RW]){ lab[i+RW]=id; pila.push(i+RW); }
-    }
-    manchas.push({ id, area, cx:sx/area, cy:sy/area, x0, y0, x1, y1, borde: x0===0||y0===0||x1===RW-1||y1===RH-1 });
+    if(!m[s] || lab[s]) continue;
+    id++; let a = 0; pila.push(s); lab[s] = id;
+    while(pila.length){ const i = pila.pop(), x = i%w; a++;
+      if(x>0 && m[i-1] && !lab[i-1]){ lab[i-1]=id; pila.push(i-1); }
+      if(x<w-1 && m[i+1] && !lab[i+1]){ lab[i+1]=id; pila.push(i+1); }
+      if(i>=w && m[i-w] && !lab[i-w]){ lab[i-w]=id; pila.push(i-w); }
+      if(i<N-w && m[i+w] && !lab[i+w]){ lab[i+w]=id; pila.push(i+w); } }
+    if(a > bestA){ bestA = a; bestId = id; }
   }
-  const validas = manchas.filter(m => m.area >= minA);
-  return { A, B, fg, lab, manchas: validas };
+  if(bestA < N*0.12) return null;
+  // esquinas = puntos extremos en diagonal
+  let e = [[1e9,0,0],[-1e9,0,0],[-1e9,0,0],[1e9,0,0]];   // x+y mín, x−y máx, x+y máx, x−y mín
+  for(let i=0;i<N;i++) if(lab[i] === bestId){
+    const x = i%w, y = (i/w)|0, s = x+y, t = x-y;
+    if(s < e[0][0]) e[0] = [s,x,y]; if(t > e[1][0]) e[1] = [t,x,y];
+    if(s > e[2][0]) e[2] = [s,x,y]; if(t < e[3][0]) e[3] = [t,x,y];
+  }
+  const q = e.map(v => [v[1], v[2]]);
+  // la mancha debe llenar casi todo el cuadrilátero (si no, no es una cartulina rectangular)
+  const areaQ = Math.abs(q.reduce((a,p,i) => { const r = q[(i+1)%4]; return a + p[0]*r[1] - r[0]*p[1]; }, 0))/2;
+  const tocaBorde = q.some(([x,y]) => x <= 1 || y <= 1 || x >= w-2 || y >= h-2);
+  return { q, fondo, lleno: bestA/areaQ, tocaBorde };
 }
-// encoger y volver a crecer: quita puntitos de ruido y despega unidades unidas por un hilo de sombra
-function abrir(m){
-  const er = new Uint8Array(m.length), out = new Uint8Array(m.length);
-  for(let y=1;y<RH-1;y++) for(let x=1;x<RW-1;x++){ const i=y*RW+x; er[i] = m[i]&&m[i-1]&&m[i+1]&&m[i-RW]&&m[i+RW] ? 1 : 0; }
-  for(let y=1;y<RH-1;y++) for(let x=1;x<RW-1;x++){ const i=y*RW+x; out[i] = er[i]||er[i-1]||er[i+1]||er[i-RW]||er[i+RW] ? 1 : 0; }
+// ¿este color es la cartulina? (tolera sombra suave y luz desigual: más oscuro/claro con el mismo tono)
+// estricto = para medir la luz de la cartulina por zonas (no debe confundir producto oscuro con cartulina)
+function esFondo(f, estricto){
+  const Yf = lum(f[0],f[1],f[2]), sf = f[0]+f[1]+f[2]+1, rf = f[0]/sf, gf = f[1]/sf;
+  const tolY = estricto ? 16 : 38, tolC = estricto ? 0.04 : 0.07, lo = estricto ? 0.6 : 0.5, hi = estricto ? 1.25 : 1.35;
+  return (r,g,b) => {
+    const Y = lum(r,g,b);
+    if(Yf < 60) return Y < Yf + tolY;                                  // cartulina oscura
+    const s = r+g+b+1, dC = Math.abs(r/s - rf) + Math.abs(g/s - gf);
+    return dC < tolC && Y > Yf*lo && Y < Yf*hi;
+  };
+}
+// cartulina vista desde arriba: lado largo = LARGO px
+function enderezar(src, sw, sh, q, k){
+  const lado = (p,r) => Math.hypot(p[0]-r[0], p[1]-r[1]);
+  const ancho = (lado(q[0],q[1]) + lado(q[3],q[2]))/2, alto = (lado(q[0],q[3]) + lado(q[1],q[2]))/2;
+  const [mc, Mc] = medidaCm(), horizontal = ancho >= alto;
+  const W = Math.round((horizontal ? LARGO : LARGO*mc/Mc)*k), H = Math.round((horizontal ? LARGO*mc/Mc : LARGO)*k);
+  // 2 % hacia adentro: el borde de la cartulina y la pared de la caja no cuentan
+  const m0 = homografia(q), mm = 0.02;
+  const m = (u,v) => m0(mm + u*(1-2*mm), mm + v*(1-2*mm));
+  const out = new ImageData(W, H), d = src.data;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const [px,py] = m((x+.5)/W, (y+.5)/H);
+    const o = (Math.min(sh-1, Math.max(0, Math.round(py)))*sw + Math.min(sw-1, Math.max(0, Math.round(px))))*4, t = (y*W+x)*4;
+    out.data[t]=d[o]; out.data[t+1]=d[o+1]; out.data[t+2]=d[o+2]; out.data[t+3]=255;
+  }
   return out;
 }
-// huecos dentro de una unidad (reflejos, partes transparentes) cuentan como unidad
-function rellenar(m){
+function medidaCm(){ const [a,b] = $("medida").value.split("x").map(Number); return [Math.min(a,b), Math.max(a,b)]; }
+
+function analizar(rect, fondo){
+  const W = rect.width, H = rect.height, N = W*H, d = rect.data, sens = +$("sens").value;
+  RW = W; RH = H;
+  // luz de la cartulina por zonas de 21 × 21: mediana de lo que parece cartulina
+  const parece = esFondo(fondo, true), B = 21, bx = Math.ceil(W/B), by = Math.ceil(H/B);
+  const loc = new Float32Array(bx*by*3), ok = new Uint8Array(bx*by);
+  for(let j=0;j<by;j++) for(let i=0;i<bx;i++){
+    const rs=[], gs=[], bs=[]; let tot = 0;
+    for(let y=j*B; y<Math.min(H,(j+1)*B); y+=2) for(let x=i*B; x<Math.min(W,(i+1)*B); x+=2){
+      const o = (y*W+x)*4; tot++; if(parece(d[o],d[o+1],d[o+2])){ rs.push(d[o]); gs.push(d[o+1]); bs.push(d[o+2]); }
+    }
+    // la zona solo vale si casi la mitad es cartulina limpia (si está muy tapada, se copia de la vecina)
+    if(rs.length >= Math.max(12, tot*0.4)){ const k=(j*bx+i)*3; loc[k]=mediana(rs); loc[k+1]=mediana(gs); loc[k+2]=mediana(bs); ok[j*bx+i]=1; }
+  }
+  // zonas tapadas por producto: copian la zona vecina más cercana que sí se midió
+  for(let pas=0; pas<20; pas++){ let falta=false;
+    for(let j=0;j<by;j++) for(let i=0;i<bx;i++){ if(ok[j*bx+i]) continue; falta=true;
+      let n=0, r=0, g=0, b=0;
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,c]) => { const ii=i+a, jj=j+c; if(ii>=0&&jj>=0&&ii<bx&&jj<by&&ok[jj*bx+ii]===1){ const k=(jj*bx+ii)*3; r+=loc[k]; g+=loc[k+1]; b+=loc[k+2]; n++; } });
+      if(n){ const k=(j*bx+i)*3; loc[k]=r/n; loc[k+1]=g/n; loc[k+2]=b/n; ok[j*bx+i]=2; } }
+    for(let z=0;z<ok.length;z++) if(ok[z]===2) ok[z]=1;
+    if(!falta) break; }
+  for(let z=0;z<ok.length;z++) if(!ok[z]){ loc[3*z]=fondo[0]; loc[3*z+1]=fondo[1]; loc[3*z+2]=fondo[2]; }
+  const fondoEn = (x, y, ch) => {   // interpolado entre zonas
+    const fx = Math.min(bx-1, Math.max(0, x/B - .5)), fy = Math.min(by-1, Math.max(0, y/B - .5));
+    const i0 = Math.floor(fx), j0 = Math.floor(fy), i1 = Math.min(bx-1, i0+1), j1 = Math.min(by-1, j0+1), tx = fx-i0, ty = fy-j0;
+    const v = (i,j) => loc[(j*bx+i)*3+ch];
+    return (v(i0,j0)*(1-tx) + v(i1,j0)*tx)*(1-ty) + (v(i0,j1)*(1-tx) + v(i1,j1)*tx)*ty;
+  };
+  const thrY = 64 - sens*4, thrC = 0.09 - sens*0.006;
+  let fg = new Uint8Array(N);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const i = y*W+x, o = i*4, r = d[o], g = d[o+1], b = d[o+2];
+    const r0 = fondoEn(x,y,0), g0 = fondoEn(x,y,1), b0 = fondoEn(x,y,2);
+    const Y = lum(r,g,b), Y0 = lum(r0,g0,b0), s1 = r+g+b+1, s0 = r0+g0+b0+1;
+    const dC = (Math.max(Y, Y0) > 35 && Math.min(Y, Y0) > 8) ? Math.abs(r/s1 - r0/s0) + Math.abs(g/s1 - g0/s0) : 0;
+    const ratio = Y / Math.max(1, Y0), dY = Math.abs(Y - Y0);
+    const sombra = ratio > 0.45 && ratio < 0.9 && dC < thrC*1.2;
+    const sobreOscuro = Y0 < 60 && ratio > 1.7 && dY > 14;
+    if(dC > thrC || (dY > thrY && !sombra) || sobreOscuro) fg[i] = 1;
+  }
+  fg = abrir(fg, W, H); fg = rellenar(fg, W, H);
+  const lab = new Int32Array(N), manchas = [], pila = [];
+  let id = 0; const minA = Math.max(15, N*0.0006);
+  for(let s=0;s<N;s++){
+    if(!fg[s] || lab[s]) continue;
+    id++; let area=0, sx=0, sy=0, x0=W, y0=H, x1=0, y1=0; pila.push(s); lab[s]=id;
+    while(pila.length){
+      const i = pila.pop(), x = i%W, y = (i/W)|0; area++; sx+=x; sy+=y;
+      if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
+      if(x>0 && fg[i-1] && !lab[i-1]){ lab[i-1]=id; pila.push(i-1); }
+      if(x<W-1 && fg[i+1] && !lab[i+1]){ lab[i+1]=id; pila.push(i+1); }
+      if(y>0 && fg[i-W] && !lab[i-W]){ lab[i-W]=id; pila.push(i-W); }
+      if(y<H-1 && fg[i+W] && !lab[i+W]){ lab[i+W]=id; pila.push(i+W); }
+    }
+    if(area >= minA) manchas.push({ id, area, cx:sx/area, cy:sy/area, borde: x0<=1||y0<=1||x1>=W-2||y1>=H-2 });
+  }
+  return { lab, manchas, W, H };
+}
+function abrir(m, W, H){
+  const er = new Uint8Array(m.length), out = new Uint8Array(m.length);
+  for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const i=y*W+x; er[i] = m[i]&&m[i-1]&&m[i+1]&&m[i-W]&&m[i+W] ? 1 : 0; }
+  for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const i=y*W+x; out[i] = er[i]||er[i-1]||er[i+1]||er[i-W]||er[i+W] ? 1 : 0; }
+  return out;
+}
+function rellenar(m, W, H){
   const fuera = new Uint8Array(m.length), pila = [];
   const empuja = i => { if(!m[i] && !fuera[i]){ fuera[i]=1; pila.push(i); } };
-  for(let x=0;x<RW;x++){ empuja(x); empuja((RH-1)*RW+x); }
-  for(let y=0;y<RH;y++){ empuja(y*RW); empuja(y*RW+RW-1); }
-  while(pila.length){ const i = pila.pop(), x = i%RW; if(x>0) empuja(i-1); if(x<RW-1) empuja(i+1); if(i>=RW) empuja(i-RW); if(i<m.length-RW) empuja(i+RW); }
+  for(let x=0;x<W;x++){ empuja(x); empuja((H-1)*W+x); }
+  for(let y=0;y<H;y++){ empuja(y*W); empuja(y*W+W-1); }
+  while(pila.length){ const i = pila.pop(), x = i%W; if(x>0) empuja(i-1); if(x<W-1) empuja(i+1); if(i>=W) empuja(i-W); if(i<m.length-W) empuja(i+W); }
   const out = new Uint8Array(m.length); for(let i=0;i<m.length;i++) out[i] = fuera[i] ? 0 : 1; return out;
 }
-// cuántas unidades es cada mancha
-function contarManchas(res){
-  const u = P.unidad;
+function contarManchas(res, u){
   res.manchas.forEach(m => {
     if(!u){ m.n = 1; m.duda = false; return; }
     const f = m.area / u;
     m.n = f < 0.45 ? 0 : Math.max(1, Math.round(f));
     m.duda = (m.n >= 2 && Math.abs(f - m.n) > 0.3) || m.n >= 5 || (m.n === 1 && f > 1.35) || (f >= 0.45 && f < 0.6);
   });
-  res.n = res.manchas.reduce((a,m) => a + m.n, 0);
   return res;
 }
 
-function evaluar(){
-  const cur = leer(); P.cur = cur;
-  if(!P.ref) return;
-  const res = contarManchas(analizar(cur));
-  // movimiento (mano, unidades rodando)
-  let mov = false;
-  if(P.prevY){ let c = 0; for(let i=0;i<cur.Y.length;i+=2) if(Math.abs(cur.Y[i] - P.prevY[i]) > 22) c++; mov = c > cur.Y.length/2*0.006; }
-  P.prevY = cur.Y; P.mov = mov;
-  // ¿se movió el celular o la zona? (parches de las esquinas)
-  let malas = 0;
-  P.parches.forEach(pa => { let d = 0; for(let i=0;i<pa.idx.length;i++){ const o = pa.idx[i]; d += Math.abs(.299*cur.d[o]+.587*cur.d[o+1]+.114*cur.d[o+2] - (res.A*pa.Y[i]+res.B)); } if(d/pa.idx.length > 22) malas++; });
-  P.movZona = malas >= 2 ? P.movZona + 1 : 0;
-  // la zona vacía se actualiza despacio donde no hay producto (luz del día, sombras lentas)
-  if(!mov) for(let i=0;i<cur.Y.length;i++) if(!res.fg[i]){
-    for(let ch=0; ch<3; ch++) P.ref[3*i+ch] += ((cur.rgb[3*i+ch]-res.B)/res.A - P.ref[3*i+ch])*0.05;
-    P.refY[i] += ((cur.Y[i]-res.B)/res.A - P.refY[i])*0.05;
-  }
-  P.res = res;
-  if(!mov && res.n === 0) P.vioVacia = true;
+/* ---------- de la foto al conteo ---------- */
+// imagen (de la cámara o de una prueba) → { foto enderezada, manchas } o un error que se le explica a la persona
+function procesar(fuente, fw, fh){
+  const s = Math.min(1, 900/Math.max(fw, fh)), w = Math.round(fw*s), h = Math.round(fh*s);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d", { willReadFrequently:true }); x.drawImage(fuente, 0, 0, w, h);
+  const img = x.getImageData(0, 0, w, h);
+  const cart = buscarCartulina(img, w, h);
+  if(!cart) return { error:"No encontré la cartulina. Toma la foto desde arriba, que salga TODA la cartulina con un poco de borde alrededor." };
+  const enBorde = cart.q.filter(([a,b]) => a <= 1 || b <= 1 || a >= w-2 || b >= h-2).length;
+  if(enBorde >= 3) return { error:"No veo el borde de la cartulina: o la foto está muy cerca, o la mesa es del mismo color. Aléjate un poco y que se vea el borde de la caja alrededor." };
+  if(cart.lleno < 0.6) return { error:"No logré ver la cartulina completa como un rectángulo. Que salga entera, con borde alrededor, y sin la mano encima." };
+  const rect = enderezar(img, w, h, cart.q, 1);
+  const res = analizar(rect, cart.fondo);
+  // foto para revisar y de evidencia, al doble de resolución
+  const s2 = Math.min(1, 1800/Math.max(fw, fh)), w2 = Math.round(fw*s2), h2 = Math.round(fh*s2);
+  const c2 = document.createElement("canvas"); c2.width = w2; c2.height = h2;
+  const x2 = c2.getContext("2d", { willReadFrequently:true }); x2.drawImage(fuente, 0, 0, w2, h2);
+  const k = w2/w, grande = enderezar(x2.getImageData(0,0,w2,h2), w2, h2, cart.q.map(([a,b]) => [a*k, b*k]), 2);
+  const foto = document.createElement("canvas"); foto.width = grande.width; foto.height = grande.height; foto.getContext("2d").putImageData(grande, 0, 0);
+  return { foto, res, tocaBorde: cart.tocaBorde };
+}
+async function leerArchivo(f){
+  try{ return await createImageBitmap(f, { imageOrientation:"from-image" }); }
+  catch(e){ return await new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = mal; im.src = URL.createObjectURL(f); }); }
 }
 
-/* ---------- cámara ---------- */
-async function startCamera(){
-  try{
-    const st = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080} }, audio:false });
-    video.srcObject = st; await video.play(); begin();
-    try{ await navigator.wakeLock?.request("screen"); }catch(e){}
-  }catch(e){ msg("No se pudo abrir la cámara. Da permiso de cámara al navegador para esta página.", true); }
+/* ---------- tamaño de la unidad (por referencia, en área de cartulina) ---------- */
+function unidadDe(ref){ return ls.get("cf-unidad2", {})[ref] || null; }
+function pintarTam(){
+  const ref = up($("referencia").value), u = unidadDe(ref);
+  $("tamTxt").innerHTML = !ref ? "Escribe la referencia."
+    : u ? `<b class="ok">Tamaño de ${esc(ref)} aprendido ✓</b> Si cambia el empaque, apréndelo otra vez.`
+        : `<b class="warn">Falta aprender el tamaño de ${esc(ref)}:</b> 3 a 5 unidades SUELTAS en la caja y toca "Aprender tamaño".`;
+  $("tamBtn").textContent = u ? "Aprender otra vez" : "Aprender tamaño";
 }
-function begin(){
-  $("empty").hidden = true;
-  const vw = video.videoWidth||4, vh = video.videoHeight||3;
-  AH = Math.round(AW * vh / vw); work.width = AW; work.height = AH;
-  $("stage").style.aspectRatio = vw + "/" + vh;
-  P.running = true;
-  $("camBtn").textContent = "Cámara encendida"; $("camBtn").disabled = true; $("zonaBtn").disabled = false;
-  const guardadas = ls.get("cf-zona", null);
-  if(guardadas && guardadas.length === 4){
-    P.corners = guardadas; prepararZona(); $("vaciaBtn").disabled = false;
-    estado('Zona de la vez pasada. Con la zona VACÍA toca <b class="warn">Leer zona vacía</b> (o márcala de nuevo si moviste el celular).');
-  } else estado('Con la zona VACÍA, toca <b class="warn">Marcar zona</b>.');
-  requestAnimationFrame(loop);
-}
-function loop(){ if(!P.running) return; tick(performance.now()); requestAnimationFrame(loop); }
-function tick(now){
-  if(video.readyState < 2) return;
-  if(P.idx && !P.revision && now - P.ultEval > 250){ P.ultEval = now; evaluar(); }
-  draw();
-}
-$("camBtn").onclick = () => { unlockAudio(); startCamera(); };
-
-/* ---------- zona y tamaño de la unidad ---------- */
-const NOMBRES = ["ARRIBA a la IZQUIERDA", "ARRIBA a la DERECHA", "ABAJO a la DERECHA", "ABAJO a la IZQUIERDA"];
-$("zonaBtn").onclick = () => {
-  P.marcando = []; P.corners = null; P.ref = null; P.idx = null; P.res = null; $("tandaBtn").disabled = true; $("tamBtn").disabled = true;
-  estado(`Toca la esquina <b class="warn">${NOMBRES[0]}</b> de la zona.`);
-};
-$("vaciaBtn").onclick = () => leerVacia();
-function leerVacia(){
-  if(!P.idx) return;
-  const a = leer();
-  P.ref = a.rgb.slice(); P.refY = a.Y.slice(); P.prevY = a.Y; P.movZona = 0; P.res = null; P.vioVacia = true;
-  P.parches = parches(a.d);
-  $("tamBtn").disabled = false;
-  tomarUnidad();
-}
-function tomarUnidad(){
-  const ref = up($("referencia").value), u = ls.get("cf-unidad", {})[ref];
-  P.unidad = u || null;
-  $("tandaBtn").disabled = !P.ref;
-  if(!P.ref) return;
-  if(P.unidad) estado(`<b class="ok">Listo ✓</b> Tamaño de ${ref} ya aprendido. Echa un puñado, espárcelo en una capa, saca la mano y toca "Contar puñado".`);
-  else estado(`<b class="ok">Zona lista ✓</b> Ahora pon 3 a 5 unidades SUELTAS de ${ref || "la referencia"} y toca <b class="warn">Aprender tamaño</b>.`);
-}
-$("referencia").addEventListener("change", tomarUnidad);
-$("tamBtn").onclick = () => {
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+$("referencia").addEventListener("input", pintarTam);
+$("fileTam").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if(!f) return;
   const ref = up($("referencia").value);
   if(!ref){ msg("Escribe primero la referencia: el tamaño se guarda por referencia.", true); return; }
-  evaluar();
-  if(P.mov){ aviso("Algo se está moviendo. Saca la mano y vuelve a tocar."); return; }
-  const m = (P.res ? P.res.manchas : []).filter(x => !x.borde);
-  if(m.length < 2){ aviso("No veo unidades sueltas. Pon 3 a 5 separadas dentro de la zona."); return; }
-  const areas = m.map(x => x.area).sort((a,b)=>a-b), med = mediana(areas);
-  const sueltas = areas.filter(a => a > med*0.7 && a < med*1.35);
-  if(sueltas.length < 2 || sueltas.length < m.length*0.6){ aviso("Las manchas son muy distintas entre sí: deja las unidades bien separadas, todas acostadas, y vuelve a tocar."); return; }
-  const u = sueltas.reduce((a,b)=>a+b,0)/sueltas.length;
-  const t = ls.get("cf-unidad", {}); t[ref] = u; ls.set("cf-unidad", t); P.unidad = u;
-  beep(880);
-  estado(`<b class="ok">Tamaño aprendido ✓</b> (${sueltas.length} unidades). Retíralas, echa un puñado, espárcelo en una capa y toca "Contar puñado".`);
+  msg("Midiendo…");
+  try{
+    const im = await leerArchivo(f); aprenderDe(im, im.width, im.height, ref);
+  }catch(err){ msg("No pude abrir la foto. Toma otra.", true); }
 };
-
-overlay.addEventListener("pointerdown", e => {
-  const r = overlay.getBoundingClientRect();
-  if(!r.width || !r.height) return;
-  const x = (e.clientX - r.left)/r.width, y = (e.clientY - r.top)/r.height;
-  if(P.marcando){
-    P.marcando.push([x, y]);
-    if(P.marcando.length < 4){ estado(`Ahora la esquina <b class="warn">${NOMBRES[P.marcando.length]}</b>.`); return; }
-    P.corners = P.marcando; P.marcando = null; ls.set("cf-zona", P.corners);
-    prepararZona(); $("vaciaBtn").disabled = false; leerVacia(); return;
-  }
-  if(P.revision){
-    // la revisión se ve "desde arriba": del toque a la zona enderezada
-    const v = vistaRev(r.width, r.height), zx = Math.floor((x*r.width - v.ox)/v.s), zy = Math.floor((y*r.height - v.oy)/v.s);
-    if(zx < 0 || zy < 0 || zx >= RW || zy >= RH) return;
-    let lid = P.revision.lab[zy*RW+zx];
-    if(!lid){ // toque al lado: la mancha más cercana
-      let best = 1e9; P.revision.manchas.forEach(m => { const d = Math.hypot(m.cx-zx, m.cy-zy); if(d < best && d < 25){ best = d; lid = m.id; } });
-    }
-    const m = P.revision.manchas.find(mm => mm.id === lid); if(!m) return;
-    m.n = m.n >= m.n0 + 3 ? 0 : m.n + 1; m.tocada = true; actualizarRev();
-  }
-});
+function aprenderDe(fuente, fw, fh, ref){
+  const r = procesar(fuente, fw, fh);
+  if(r.error){ msg(r.error, true); return false; }
+  const m = r.res.manchas.filter(x => !x.borde);
+  if(m.length < 2){ msg("No veo unidades sueltas. Pon 3 a 5 separadas en la cartulina y toma otra foto.", true); return false; }
+  const areas = m.map(x => x.area), med = mediana(areas), sueltas = areas.filter(a => a > med*0.7 && a < med*1.35);
+  if(sueltas.length < 2 || sueltas.length < m.length*0.6){ msg("Las unidades se ven de tamaños muy distintos: sepáralas bien, todas acostadas, y toma otra foto.", true); return false; }
+  const t = ls.get("cf-unidad2", {}); t[ref] = sueltas.reduce((a,b)=>a+b,0)/sueltas.length; ls.set("cf-unidad2", t);
+  pintarTam(); msg(`Tamaño aprendido con ${sueltas.length} unidades. Retíralas y echa el primer puñado.`);
+  return true;
+}
 
 /* ---------- puñados ---------- */
-$("tandaBtn").onclick = () => {
-  if(!P.ref || P.revision) return;
-  unlockAudio(); evaluar();
-  if(P.mov){ aviso("Algo se está moviendo sobre la zona. Saca la mano y vuelve a tocar \"Contar puñado\"."); return; }
-  if(P.movZona > 3){ aviso(AV_MOVIO); return; }
-  const res = P.res;
-  // foto enderezada en buena resolución (para revisar y como evidencia)
-  const foto = enderezada(2);
-  let alerta = "";
-  if(!P.unidad) alerta = "Sin tamaño aprendido cada mancha cuenta como 1: unidades pegadas cuentan mal. Toca \"Aprender tamaño\".";
-  else if(res.manchas.some(m => m.duda)) alerta = "Hay manchas dudosas (naranja): unidades pegadas o una encima de otra. Revísalas; si hay encimadas, Cancela, espárcelas y vuelve a contar.";
-  if(P.tandas.length && !P.vioVacia && res.n > 0) alerta = "No vi la zona vacía desde el puñado anterior: ¿ya retiraste las unidades? Si es el mismo, toca Cancelar.";
-  if(res.manchas.some(m => m.borde)) alerta = (alerta ? alerta + " " : "") + "Hay producto tocando el borde de la zona: puede quedar medio afuera.";
-  res.manchas.forEach(m => { m.n0 = m.n; m.tocada = false; });
-  P.revision = { foto, lab: res.lab, manchas: res.manchas, extra: 0 };
-  $("revAlerta").textContent = alerta; $("revAlerta").hidden = !alerta;
-  $("revisar").hidden = false; $("tandaBtn").disabled = true;
-  actualizarRev();
-  $("revisar").scrollIntoView({ block:"nearest", behavior:"smooth" });
+$("fileFoto").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if(!f) return;
+  if(P.revision){ msg("Primero suma o descarta la foto que estás revisando.", true); return; }
+  $("revisar").hidden = false; $("trabajando").hidden = false; $("revCuerpo").hidden = true;
+  await new Promise(r => setTimeout(r, 30));
+  try{ const im = await leerArchivo(f); revisarFoto(im, im.width, im.height); }
+  catch(err){ $("revisar").hidden = true; msg("No pude abrir la foto. Toma otra.", true); }
 };
+function revisarFoto(fuente, fw, fh){
+  const ref = up($("referencia").value), u = unidadDe(ref);
+  const r = procesar(fuente, fw, fh);
+  $("trabajando").hidden = true;
+  if(r.error){ $("revisar").hidden = true; msg(r.error, true); return false; }
+  contarManchas(r.res, u);
+  let alerta = [];
+  if(!u) alerta.push(`Sin tamaño aprendido de ${ref || "esta referencia"}: cada mancha cuenta como 1 y las pegadas cuentan mal. Toca "Aprender tamaño".`);
+  else if(r.res.manchas.some(m => m.duda)) alerta.push("Hay manchas dudosas (naranja): pegadas o una encima de otra. Revísalas; si hay encimadas, descarta, espárcelas y toma otra.");
+  if(r.res.manchas.some(m => m.borde)) alerta.push("Hay producto pegado al borde de la cartulina: puede quedar medio afuera. Mejor sepáralo de la pared.");
+  if(r.tocaBorde) alerta.push("La cartulina toca el borde de la foto: aléjate un poco para que salga entera.");
+  r.res.manchas.forEach(m => { m.n0 = m.n; m.tocada = false; });
+  P.revision = { foto: r.foto, lab: r.res.lab, manchas: r.res.manchas, extra: 0 };
+  $("revAlerta").textContent = alerta.join(" "); $("revAlerta").hidden = !alerta.length;
+  $("revCuerpo").hidden = false; $("revisar").hidden = false;
+  pintarRev();
+  $("revisar").scrollIntoView({ block:"start", behavior:"smooth" });
+  return true;
+}
 function totalRev(rv){ return Math.max(0, rv.manchas.reduce((a,m)=>a+m.n,0) + rv.extra); }
-function actualizarRev(){ $("revN").textContent = totalRev(P.revision); draw(); }
-$("revMas").onclick = () => { if(P.revision){ P.revision.extra++; actualizarRev(); } };
-$("revMenos").onclick = () => { if(P.revision && totalRev(P.revision) > 0){ P.revision.extra--; actualizarRev(); } };
+function pintarRev(){
+  const rv = P.revision, cv = $("revCanvas");
+  cv.width = rv.foto.width; cv.height = rv.foto.height;
+  const x = cv.getContext("2d"); x.drawImage(rv.foto, 0, 0);
+  pintarManchas(x, 0, 0, rv.foto.width/RW, rv);
+  $("revN").textContent = totalRev(rv);
+}
+$("revCanvas").addEventListener("pointerdown", e => {
+  const rv = P.revision; if(!rv) return;
+  const r = $("revCanvas").getBoundingClientRect(); if(!r.width) return;
+  const zx = Math.floor((e.clientX - r.left)/r.width*RW), zy = Math.floor((e.clientY - r.top)/r.height*RH);
+  if(zx < 0 || zy < 0 || zx >= RW || zy >= RH) return;
+  let lid = rv.lab[zy*RW+zx];
+  if(!lid){ let best = 1e9; rv.manchas.forEach(m => { const d = Math.hypot(m.cx-zx, m.cy-zy); if(d < best && d < 20){ best = d; lid = m.id; } }); }
+  const m = rv.manchas.find(mm => mm.id === lid); if(!m) return;
+  m.n = m.n >= m.n0 + 3 ? 0 : m.n + 1; m.tocada = true; pintarRev();
+});
+$("revMas").onclick = () => { if(P.revision){ P.revision.extra++; pintarRev(); } };
+$("revMenos").onclick = () => { if(P.revision && totalRev(P.revision) > 0){ P.revision.extra--; pintarRev(); } };
 $("okTanda").onclick = () => {
   const rv = P.revision; if(!rv) return;
   const n = totalRev(rv), aj = rv.manchas.reduce((a,m) => a + Math.abs(m.n - m.n0), 0) + Math.abs(rv.extra);
   const img = evidencia(rv, n);
-  P.tandas.push({ n, aj, img });
-  P.total += n; P.ajustes += aj; P.revision = null; P.vioVacia = false;
-  $("revisar").hidden = true; $("tandaBtn").disabled = false; P.prevY = null;
-  beep(880); render();
-  msg(`Puñado ${P.tandas.length}: ${n}. Retira las unidades, echa otro puñado y toca "Contar puñado". Cuando termines la referencia: "Enviar conteo".`);
+  P.tandas.push({ n, aj, img }); P.total += n; P.ajustes += aj; P.revision = null;
+  $("revisar").hidden = true; render();
+  msg(`Puñado ${P.tandas.length}: ${n}. Retira las unidades, echa otro puñado y toma la foto. Cuando termines la referencia: "Enviar conteo".`);
+  $("fotoBtn").scrollIntoView({ block:"center", behavior:"smooth" });
 };
-$("cancelTanda").onclick = () => { P.revision = null; $("revisar").hidden = true; $("tandaBtn").disabled = !P.ref; P.prevY = null; draw(); };
+$("cancelTanda").onclick = () => { P.revision = null; $("revisar").hidden = true; msg("Foto descartada. Toma otra."); };
 $("deshacerBtn").onclick = () => {
   const t = P.tandas.pop(); if(!t) return;
   P.total -= t.n; P.ajustes -= t.aj; render(); msg(`Quité el puñado de ${t.n}.`);
 };
-// la zona vista desde arriba, a escala k de la zona de análisis
-function enderezada(k){
-  const c = document.createElement("canvas"); c.width = RW*k; c.height = RH*k;
-  const vw = video.videoWidth||AW, vh = video.videoHeight||AH, sc = Math.min(1, 1600/Math.max(vw,vh));
-  const src = document.createElement("canvas"); src.width = Math.round(vw*sc); src.height = Math.round(vh*sc);
-  const sx = src.getContext("2d", { willReadFrequently:true }); sx.drawImage(video, 0, 0, src.width, src.height);
-  const d = sx.getImageData(0,0,src.width,src.height).data, im = c.getContext("2d").createImageData(c.width, c.height);
-  const m = homografia(P.corners.map(([x,y]) => [x*src.width, y*src.height]));
-  for(let y=0;y<c.height;y++) for(let x=0;x<c.width;x++){
-    const [px,py] = m((x+.5)/c.width, (y+.5)/c.height);
-    const o = (Math.min(src.height-1, Math.max(0, Math.round(py)))*src.width + Math.min(src.width-1, Math.max(0, Math.round(px))))*4, t = (y*c.width+x)*4;
-    im.data[t]=d[o]; im.data[t+1]=d[o+1]; im.data[t+2]=d[o+2]; im.data[t+3]=255;
-  }
-  c.getContext("2d").putImageData(im, 0, 0);
-  return c;
-}
-// dibuja contornos y números de las manchas sobre la vista desde arriba
 function pintarManchas(ctx, ox, oy, s, rv){
   const lab = rv.lab, color = {};
   rv.manchas.forEach(m => color[m.id] = m.tocada ? "#4fb3d4" : m.n === 0 ? "#93a3b1" : m.duda ? "#ff8f3d" : "#4cd08a");
-  ctx.fillStyle = "#000";
   for(let y=1;y<RH-1;y++) for(let x=1;x<RW-1;x++){
     const i = y*RW+x, l = lab[i]; if(!l || !color[l]) continue;
-    if(lab[i-1]!==l || lab[i+1]!==l || lab[i-RW]!==l || lab[i+RW]!==l){ ctx.fillStyle = color[l]; ctx.fillRect(ox + x*s, oy + y*s, Math.max(1.5, s), Math.max(1.5, s)); }
+    if(lab[i-1]!==l || lab[i+1]!==l || lab[i-RW]!==l || lab[i+RW]!==l){ ctx.fillStyle = color[l]; ctx.fillRect(ox + x*s, oy + y*s, Math.max(2, s), Math.max(2, s)); }
   }
-  const fs = Math.max(12, Math.min(22, s*7));
+  const fs = Math.max(16, s*16);   // que se lea en la pantalla del celular
   ctx.font = `700 ${fs}px JetBrains Mono, monospace`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   rv.manchas.forEach(m => {
     const x = ox + m.cx*s, y = oy + m.cy*s, t = String(m.n), w = ctx.measureText(t).width + fs*0.6;
-    ctx.fillStyle = color[m.id]; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x-w/2, y-fs*0.65, w, fs*1.3, fs*0.3) : ctx.rect(x-w/2, y-fs*0.65, w, fs*1.3); ctx.fill();
+    ctx.fillStyle = color[m.id]; ctx.fillRect(x-w/2, y-fs*0.65, w, fs*1.3);
     ctx.fillStyle = "#06141b"; ctx.fillText(t, x, y+1);
   });
   ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
 }
 function evidencia(rv, n){
-  const f = rv.foto, k = f.width/RW, barra = 34, c = document.createElement("canvas");
+  const f = rv.foto, barra = 34, c = document.createElement("canvas");
   c.width = f.width; c.height = f.height + barra;
   const x = c.getContext("2d"); x.drawImage(f, 0, barra);
-  pintarManchas(x, 0, barra, k, rv);
+  pintarManchas(x, 0, barra, f.width/RW, rv);
   x.fillStyle = "#0d1419"; x.fillRect(0, 0, c.width, barra);
   x.fillStyle = "#e8eef3"; x.font = "bold 17px sans-serif";
   const ref = up($("referencia").value) || "SIN REFERENCIA", quien = $("persona").value.trim();
   x.fillText(`${ref} · puñado ${P.tandas.length+1} · ${n} uds · ${quien} · ${new Date().toLocaleString("es-CO")}`, 10, 23);
   return c.toDataURL("image/jpeg", 0.62);
-}
-
-/* ---------- dibujo ---------- */
-function vistaRev(W, H){ const s = Math.min(W/RW, H/RH); return { s, ox:(W-RW*s)/2, oy:(H-RH*s)/2 }; }
-function draw(){
-  const r = overlay.getBoundingClientRect(), dpr = devicePixelRatio||1;
-  const cw = Math.round(r.width*dpr), ch = Math.round(r.height*dpr);
-  if(overlay.width !== cw || overlay.height !== ch){ overlay.width = cw; overlay.height = ch; }
-  const W = cw, H = ch; octx.clearRect(0,0,W,H);
-  const rv = P.revision;
-  if(rv){
-    // revisión: la zona vista desde arriba, congelada, con los números
-    octx.fillStyle = "#0d1419"; octx.fillRect(0,0,W,H);
-    const v = vistaRev(W, H); octx.drawImage(rv.foto, v.ox, v.oy, RW*v.s, RH*v.s);
-    pintarManchas(octx, v.ox, v.oy, v.s, rv);
-  } else {
-    if(P.marcando){
-      octx.fillStyle = "#ff8f3d";
-      P.marcando.forEach(([x,y]) => { octx.beginPath(); octx.arc(x*W, y*H, 9*dpr, 0, 7); octx.fill(); });
-      if(P.marcando.length > 1){ octx.strokeStyle="#ff8f3d"; octx.lineWidth=2*dpr; octx.beginPath(); P.marcando.forEach(([x,y],i)=> i?octx.lineTo(x*W,y*H):octx.moveTo(x*W,y*H)); octx.stroke(); }
-    }
-    if(P.map && !P.marcando){
-      const sx = W/AW, sy = H/AH;
-      octx.strokeStyle = "rgba(79,179,212,.9)"; octx.lineWidth = 2*dpr; octx.beginPath();
-      [[0,0],[1,0],[1,1],[0,1]].forEach(([u,v],i) => { const [x,y] = P.map(u,v); i ? octx.lineTo(x*sx,y*sy) : octx.moveTo(x*sx,y*sy); });
-      octx.closePath(); octx.stroke();
-      // vista en vivo: número de cada mancha sobre la imagen
-      if(P.res){
-        const fs = 14*dpr; octx.font = `700 ${fs}px JetBrains Mono, monospace`; octx.textAlign="center"; octx.textBaseline="middle";
-        P.res.manchas.forEach(m => {
-          const [x,y] = P.map(m.cx/RW, m.cy/RH), t = String(m.n), w = octx.measureText(t).width + 8*dpr;
-          octx.fillStyle = m.duda ? "#ff8f3d" : "#4cd08a"; octx.fillRect(x*sx - w/2, y*sy - fs*0.65, w, fs*1.3);
-          octx.fillStyle = "#06141b"; octx.fillText(t, x*sx, y*sy+1);
-        });
-        octx.textAlign="start"; octx.textBaseline="alphabetic";
-      }
-    }
-  }
-  const pill = $("pill"), en = P.res ? P.res.n : 0;
-  const movio = P.running && !rv && P.ref && P.movZona > 3;
-  if(!P.running){ pill.className="pill idle"; pill.textContent="Detenido"; }
-  else if(rv){ pill.className="pill busy"; pill.textContent="Revisando"; }
-  else if(!P.ref){ pill.className="pill idle"; pill.textContent="Falta la zona"; }
-  else if(movio){ pill.className="pill bad"; pill.textContent="¿Se movió el celular?"; }
-  else if(P.mov){ pill.className="pill busy"; pill.textContent=`Movimiento… (${en})`; }
-  else { pill.className="pill ok"; pill.textContent=`Veo: ${en}`; }
-  if(movio) aviso(AV_MOVIO); else if(avisoTxt === AV_MOVIO) aviso("");
-}
-const AV_MOVIO = "La zona no está donde estaba. Si el celular se movió, toca \"Marcar zona\" con la zona vacía.";
-let avisoTxt = "", avisoT = 0;
-function aviso(t){
-  if(t === avisoTxt) return; avisoTxt = t; $("aviso").textContent = t; $("aviso").hidden = !t;
-  clearTimeout(avisoT); if(t && t !== AV_MOVIO) avisoT = setTimeout(() => aviso(""), 4500);
 }
 function render(){
   $("total").textContent = P.total; $("nTandas").textContent = P.tandas.length;
@@ -581,17 +508,6 @@ function render(){
   const th = $("thumbs"); th.textContent = "";
   P.tandas.forEach((t,i) => { const f = document.createElement("figure"), im = new Image(), cap = document.createElement("figcaption");
     im.src = t.img; im.alt = `Puñado ${i+1}`; cap.textContent = `${i+1}: ${t.n}`; f.append(im, cap); th.append(f); });
-}
-function estado(html){ $("estado").innerHTML = html; }
-
-/* ---------- sonido ---------- */
-let actx = null;
-function unlockAudio(){ try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)(); actx.resume(); }catch(e){} }
-function beep(f){
-  if($("beep").value!=="1" || !actx) return;
-  const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=f; o.connect(g); g.connect(actx.destination);
-  g.gain.setValueAtTime(.15,actx.currentTime); g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.15);
-  o.start(); o.stop(actx.currentTime+.16);
 }
 
 /* ---------- envío a la hoja + cola sin conexión ---------- */
@@ -616,8 +532,8 @@ async function post(reg){
 $("sendBtn").onclick = async () => {
   const persona = $("persona").value.trim(), ref = up($("referencia").value);
   if(!persona || !ref){ showResult("bad", "Faltan datos", "Escribe quién cuenta y la referencia antes de enviar."); return; }
-  if(P.revision){ showResult("warn", "Primero termina de revisar el puñado", "Toca \"Sumar\" o \"Cancelar\"."); return; }
-  if(!P.tandas.length){ showResult("warn", "No has sumado ningún puñado", "Echa el producto, toca \"Contar puñado\" y luego \"Sumar\"."); return; }
+  if(P.revision){ showResult("warn", "Primero termina de revisar la foto", "Toca \"Sumar\" o \"Descartar foto\"."); return; }
+  if(!P.tandas.length){ showResult("warn", "No has sumado ningún puñado", "Toma la foto del puñado y toca \"Sumar\"."); return; }
   const reg = { id:nuevoId(), t:Date.now(), persona, referencia:ref, cantidad:P.total, otros:0, ajustes:P.ajustes,
                 modo:"foto", conFoto:true, tandas:P.tandas.map(t=>t.n), fotos:P.tandas.map(t=>t.img), enviado:false };
   const h = hist(); h.unshift(reg); setHist(h);
@@ -632,8 +548,8 @@ $("sendBtn").onclick = async () => {
       e.message==="sin-servidor" ? "Falta poner la dirección del servidor en Ajustes. Se envía cuando la configures." : "No hubo conexión con la hoja. Queda pendiente y se reintenta solo (no cierres la página: lleva fotos).");
   }finally{ $("sendBtn").disabled = false; }
   P.total = 0; P.ajustes = 0; P.tandas = []; render();
-  $("referencia").value = ""; P.unidad = null; $("referencia").focus();
-  msg("Siguiente referencia: escríbela. Si es nueva, pon unidades sueltas y toca \"Aprender tamaño\".");
+  $("referencia").value = ""; pintarTam(); $("referencia").focus();
+  msg("Siguiente referencia: escríbela. Si es nueva, aprende el tamaño con 3 a 5 unidades sueltas.");
 };
 function marcar(id, resumen){
   const h = hist(); const r = h.find(x => x.id===id);
@@ -681,9 +597,9 @@ async function checkServer(){
   if(!url){ el.innerHTML = 'Servidor: <b class="warn">sin configurar</b>'; return; }
   try{
     const r = await fetch(url + (url.includes("?")?"&":"?") + "ping=1"); const j = await r.json();
-    const v = j.version || "?";
+    const v = String(j.version || "?");
     el.innerHTML = !j.ok ? 'Servidor: <b class="bad">responde con error</b>'
-      : (parseFloat(v) >= 1.2 ? 'Servidor: <b class="ok">conectado</b>' : 'Servidor: <b class="warn">conectado (v' + v + ': sin fotos)</b>');
+      : (parseFloat(v) >= 1.2 ? 'Servidor: <b class="ok">conectado</b>' : 'Servidor: <b class="warn">conectado (v' + esc(v) + ': sin fotos)</b>');
     if(j.ok) reintentar();
   }catch(e){ el.innerHTML = 'Servidor: <b class="bad">sin conexión</b>'; }
 }
@@ -696,13 +612,14 @@ $("persona").onchange = () => ls.set("ci-persona", $("persona").value.trim());
   const saved = ls.get("cf-"+i, null); if(saved !== null) $(i).value = saved;
   const upd = () => { $(o).textContent = $(i).value + u; ls.set("cf-"+i, $(i).value); }; $(i).oninput = upd; upd();
 });
+$("medida").value = ls.get("cf-medida", "35x45");
+$("medida").onchange = () => { ls.set("cf-medida", $("medida").value); ls.set("cf-unidad2", {}); pintarTam(); msg("Cambiaste la medida: hay que volver a aprender el tamaño de cada referencia.", true); };
 function msg(t,err){ $("msg").textContent=t; $("msg").classList.toggle("err",!!err); }
 const API_POR_DEFECTO = "";
 $("api").value = ls.get("ci-api", "") || API_POR_DEFECTO;
 $("clave").value = ls.get("ci-clave", "");
 $("persona").value = ls.get("ci-persona", "");
-window.addEventListener("resize", draw);
-fillLists(); renderHist(); render(); draw(); checkServer();
+fillLists(); renderHist(); render(); pintarTam(); checkServer();
 </script>
 </body>
 </html>
