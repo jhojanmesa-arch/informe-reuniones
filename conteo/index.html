@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Conteo por Foto ANI-K</title>
+<title>Conteo por Peso ANI-K</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@700&display=swap">
 <style>
-/* Pantalla de operación en el celular: datos → foto del puñado → revisar números → total y Enviar. Oscuro fijo. */
+/* Pantalla de operación en el celular: datos → peso de una unidad → gramos de cada puñado → total y Enviar. Oscuro fijo. */
 :root{
   --bg:#0d1419; --surface:#162029; --line:#2a3946; --fg:#e8eef3; --muted:#93a3b1;
   --accent:#4fb3d4; --hot:#ff8f3d; --ok:#4cd08a; --warn:#e0b04a; --bad:#f07a72;
@@ -71,47 +71,64 @@ td.num{text-align:right;font-family:var(--f-num)}
 .st-ok{color:var(--ok)} .st-pend{color:var(--warn)}
 .punto-ayuda{color:var(--muted);font-size:.88rem;margin:8px 0 0}
 .punto-ayuda b.v{color:var(--ok)} .punto-ayuda b.n{color:var(--hot)}
+input.gramos{font-family:var(--f-num);font-size:2rem;font-weight:700;padding:10px 12px;text-align:right}
+input[type=text].num{font-family:var(--f-num);text-align:right}
+.paso{font-size:.8rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
+.cal{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.estado{font-size:.92rem;color:var(--muted);margin:0}
+.estado b.ok{color:var(--ok)} .estado b.warn{color:var(--warn)} .estado b.bad{color:var(--bad)}
+.calc{border:2px solid var(--accent);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.calc.mal{border-color:var(--warn)}
+.calc .r{font-family:var(--f-num);font-size:2.4rem;font-weight:700;line-height:1}
+.calc .det{color:var(--muted);font-size:.88rem}
+.calc .av{color:var(--warn);font-weight:600;font-size:.92rem}
+.lista{display:flex;flex-wrap:wrap;gap:6px}
+.lista span{font-family:var(--f-num);font-size:.85rem;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted)}
+.lista span b{color:var(--fg)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <h1>Conteo por Foto</h1>
+    <h1>Conteo por Peso</h1>
     <span class="srv" id="srv">Servidor: <b class="warn">sin configurar</b></span>
   </div>
 
   <section class="card">
     <div class="fields">
       <label class="field"><span>Quién cuenta</span><input type="text" id="persona" autocomplete="name" placeholder="Tu nombre"></label>
-      <label class="field"><span>Referencia</span><input type="text" id="referencia" class="big" list="refs" placeholder="Ej. CORR-T2" autocomplete="off"></label>
+      <label class="field"><span>Referencia</span><input type="text" id="referencia" class="big" list="refs" placeholder="Ej. TEXTER SERUM 04" autocomplete="off"></label>
+      <label class="field"><span>Caja vacía (g)</span><input type="text" id="tara" class="num" inputmode="decimal" placeholder="415"></label>
     </div>
     <datalist id="refs"></datalist>
-    <div class="tam">
-      <span id="tamTxt">Escribe la referencia.</span>
-      <label class="btn" for="fileTam" id="tamBtn">Foto de ejemplo</label>
-      <input type="file" id="fileTam" accept="image/*" capture="environment">
-    </div>
   </section>
 
-  <div class="row">
-    <label class="btn foto" for="fileFoto" id="fotoBtn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-      Tomar foto del puñado
-    </label>
-    <input type="file" id="fileFoto" accept="image/*" capture="environment">
-  </div>
-
-  <div class="revisar" id="revisar" hidden>
-    <div class="trabajando" id="trabajando" hidden>Contando con Gemini… (puede tardar unos segundos)</div>
-    <div id="revCuerpo">
-      <p>En esta foto: <span class="big" id="revN">0</span> unidades</p>
-      <p class="alerta" id="revAlerta" hidden></p>
-      <canvas id="revCanvas" aria-label="Foto del puñado con un punto numerado en cada unidad"></canvas>
-      <p class="punto-ayuda">Revisa que cada unidad tenga <b class="v">un punto</b>. Si a una le falta, <b>tócala</b> y se agrega. Si un punto sobra (repetido o en algo que no es producto), <b>toca el punto</b> y se quita. Los que tocas salen en <b class="n">naranja</b>.</p>
-      <div class="row" style="margin-top:8px">
-        <button class="send" id="okTanda">Sumar</button>
-        <button id="cancelTanda">Descartar foto</button>
+  <section class="card" id="calCard">
+    <p class="paso">1 · Peso de una unidad <span id="calRef"></span></p>
+    <p class="estado" id="calEstado">Escribe la referencia.</p>
+    <div id="calForm">
+      <div class="cal">
+        <label class="field"><span>Caja + 10 unidades (grupo 1), g</span><input type="text" id="g1" class="num" inputmode="decimal"></label>
+        <label class="field"><span>Caja + OTRAS 10 unidades (grupo 2), g</span><input type="text" id="g2" class="num" inputmode="decimal"></label>
       </div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="calBtn">Calcular peso de una unidad</button></div>
+    </div>
+    <div class="row" id="calOtra" hidden style="margin-top:10px"><button id="recalBtn">Volver a pesar las 10</button></div>
+  </section>
+
+  <section class="card" id="pesoCard">
+    <p class="paso">2 · Peso de cada puñado</p>
+    <label class="field"><span>Caja + puñado (g)</span><input type="text" id="gramos" class="gramos" inputmode="decimal" placeholder="0" autocomplete="off" enterkeyhint="done"></label>
+    <div class="row" style="margin-top:10px"><button class="primary" id="contarBtn" style="flex:1;font-size:1.1rem;padding:14px">Calcular unidades</button></div>
+  </section>
+
+  <div class="calc" id="calc" hidden>
+    <div><span class="r" id="calcN">0</span> <span>unidades en este puñado</span></div>
+    <div class="det" id="calcDet"></div>
+    <div class="av" id="calcAv" hidden></div>
+    <div class="row">
+      <button class="send" id="sumarBtn">Sumar</button>
+      <button id="descBtn">Descartar</button>
     </div>
   </div>
 
@@ -119,18 +136,18 @@ td.num{text-align:right;font-family:var(--f-num)}
     <div class="n" id="total">0</div>
     <div class="side">
       <span>unidades en total</span>
-      <span>Puñados: <b id="nTandas">0</b> <span id="detTandas"></span></span>
+      <span>Puñados: <b id="nTandas">0</b></span>
     </div>
   </section>
+  <div class="lista" id="lista"></div>
 
   <div class="row">
     <button id="deshacerBtn" disabled>Quitar último puñado</button>
     <button class="send" id="sendBtn">Enviar conteo</button>
   </div>
-  <div class="thumbs" id="thumbs"></div>
 
   <div class="result" id="result" hidden></div>
-  <div class="msg" id="msg">1) Escribe quién cuenta y la referencia. 2) Echa un puñado, espárcelo en una capa y "Tomar foto del puñado" desde arriba. 3) La IA pone un punto en cada unidad: revisa, corrige tocando y "Sumar". 4) Retira y repite. 5) "Enviar conteo".</div>
+  <div class="msg" id="msg">1) Pesa la caja vacía. 2) Por referencia, una vez: caja + 10 unidades, y caja + otras 10. 3) Echa un puñado en la caja, escribe lo que marca la pesa y "Calcular". 4) Sumar, vacía la caja y repite. 5) "Enviar conteo".</div>
 
   <details>
     <summary>Mis conteos de hoy (<span id="nPend">0</span> sin enviar)</summary>
@@ -143,30 +160,27 @@ td.num{text-align:right;font-family:var(--f-num)}
     <div class="grid">
       <label class="field"><span>Dirección del servidor (/exec)</span><input type="text" id="api" placeholder="https://script.google.com/macros/s/…/exec"></label>
       <label class="field"><span>Clave (si el servidor tiene una)</span><input type="text" id="clave" autocomplete="off"></label>
-      <label class="field"><span>Llave de Gemini (la de Google AI Studio)</span><input type="password" id="gemKey" autocomplete="off" placeholder="AIza…"></label>
-      <label class="field"><span>Modelo de Gemini</span><input type="text" id="gemModel" autocomplete="off" placeholder="gemini-2.5-flash"></label>
+      <label class="field"><span>La pesa marca de a…</span><select id="res"><option value="0.1">0,1 g</option><option value="1" selected>1 g</option><option value="2">2 g</option><option value="5">5 g</option><option value="10">10 g</option></select></label>
     </div>
-    <div class="row" style="margin-top:10px"><button type="button" id="gemProbar">Probar llave</button></div>
-    <p class="punto-ayuda" id="gemEstado"></p>
   </details>
 
   <details>
-    <summary>Cómo contar bien</summary>
+    <summary>Cómo contar bien por peso</summary>
     <ol class="tips">
-      <li><b>Dónde:</b> cualquier sitio (caja, hoja, mesa). Mejor si el fondo es de un color distinto al producto y hay buena luz.</li>
-      <li><b>El puñado:</b> échalo y espárcelo en UNA capa. Pueden tocarse; lo que NO se puede contar es una unidad debajo de otra (no se ve). De 20 a 40 unidades por foto es lo ideal.</li>
-      <li><b>La foto:</b> desde arriba, que salgan todas las unidades completas.</li>
-      <li><b>Revisa siempre</b> los puntos antes de "Sumar": la IA puede saltarse o repetir alguna, sobre todo si están muy apretadas. Tocar para corregir toma segundos y esa corrección queda registrada.</li>
-      <li><b>Foto de ejemplo</b> (opcional, una vez por referencia): 1 a 5 unidades sueltas. Ayuda cuando en la foto hay otros productos parecidos.</li>
-      <li><b>Retira todo</b> antes del siguiente puñado. Las fotos se guardan con el conteo para revisarlas si los dos conteos no coinciden.</li>
+      <li><b>Siempre la misma caja</b> y la pesa en una superficie firme, sin que la caja toque nada más. Si cambias de caja, pésala vacía y cambia "Caja vacía".</li>
+      <li><b>Peso de una unidad</b> (una vez por referencia): dos grupos DISTINTOS de 10 unidades. Si los dos grupos pesan muy distinto, la página avisa: esa referencia no se puede contar por peso (unidades usadas, medio vacías o mezcladas) y se cuenta a mano.</li>
+      <li><b>El puñado</b> puede ir revuelto, encimado, como sea. Solo que no haya NADA más en la caja (etiquetas, bolsas, otra referencia).</li>
+      <li><b>Espera</b> a que el número de la pesa se quede quieto antes de escribirlo.</li>
+      <li><b>No te pases del tamaño de puñado</b> que dice la página: con puñados muy grandes, la pequeña diferencia de peso entre unidades se acumula.</li>
+      <li>Si la página dice <b>"no cuadra"</b>, revisa que no haya otra cosa en la caja y vuelve a pesar.</li>
     </ol>
   </details>
-  <div class="row"><a href="movimiento.html">Modo en movimiento (rampa, ya no se recomienda)</a></div>
+  <div class="row" style="gap:16px"><a href="foto.html">Conteo por foto (en prueba)</a><a href="movimiento.html">Modo en movimiento</a></div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-const P = { total:0, ajustes:0, tandas:[], revision:null, ia:false };
+const P = { total:0, tandas:[], actual:null };
 
 /* ---------- almacenamiento local seguro ---------- */
 const mem = {};
@@ -176,258 +190,104 @@ const ls = {
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const up = s => String(s||"").trim().toUpperCase();
-
-/* ---------- fotos ---------- */
-// la foto derecha como se tomó: <img> respeta la orientación del iPhone
-async function leerArchivo(f){
-  try{ return await new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = mal; im.src = URL.createObjectURL(f); }); }
-  catch(e){ return await createImageBitmap(f, { imageOrientation:"from-image" }); }
+// "1.234,5" / "1234,5" / "1234.5" → 1234.5
+function num(s){
+  s = String(s||"").trim().replace(/\s/g, ""); if(!s) return NaN;
+  if(s.includes(",") && s.includes(".")) s = s.replace(/\./g, "").replace(",", ".");
+  else s = s.replace(",", ".");
+  return Number(s);
 }
-const anchoDe = im => im.naturalWidth || im.width, altoDe = im => im.naturalHeight || im.height;
-function achicar(fuente, lado, calidad){
-  const fw = anchoDe(fuente), fh = altoDe(fuente), s = Math.min(1, lado/Math.max(fw, fh));
-  const c = document.createElement("canvas"); c.width = Math.round(fw*s); c.height = Math.round(fh*s);
-  c.getContext("2d").drawImage(fuente, 0, 0, c.width, c.height);
-  return { c, url: c.toDataURL("image/jpeg", calidad) };
-}
+const fmt = (v, d) => v.toLocaleString("es-CO", { minimumFractionDigits:d, maximumFractionDigits:d });
 
-/* ---------- foto de ejemplo (opcional) ---------- */
-function ejemploDe(ref){ return ls.get("cf-ejemplo", {})[ref] || null; }
-function pintarTam(){
-  const ref = up($("referencia").value), e = ejemploDe(ref);
-  $("tamTxt").innerHTML = !ref ? "Escribe la referencia."
-    : e ? `<b class="ok">Foto de ejemplo de ${esc(ref)} guardada ✓</b> La IA la usa para saber cuál es el producto.`
-        : `Opcional: una foto de 1 a 5 unidades sueltas de ${esc(ref)} ayuda a la IA a reconocer el producto.`;
-  $("tamBtn").textContent = e ? "Cambiar foto de ejemplo" : "Foto de ejemplo";
-}
-$("referencia").addEventListener("input", pintarTam);
-$("fileTam").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ""; if(!f) return;
-  const ref = up($("referencia").value);
-  if(!ref){ msg("Escribe primero la referencia: la foto de ejemplo se guarda por referencia.", true); return; }
-  try{
-    const im = await leerArchivo(f), { url } = achicar(im, 640, 0.75);
-    const t = ls.get("cf-ejemplo", {}); t[ref] = url;
-    // no más de 30 referencias guardadas en el celular
-    Object.keys(t).slice(0, Math.max(0, Object.keys(t).length - 30)).forEach(k => delete t[k]);
-    ls.set("cf-ejemplo", t); pintarTam(); msg("Foto de ejemplo guardada.");
-  }catch(err){ msg("No pude abrir la foto. Toma otra.", true); }
-};
+/* ---------- caja y resolución de la pesa ---------- */
+const tara = () => num($("tara").value);
+const resol = () => Number($("res").value) || 1;
 
-/* ---------- contar un puñado con IA ---------- */
-$("fileFoto").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ""; if(!f) return;
-  if(P.revision){ msg("Primero suma o descarta la foto que estás revisando.", true); return; }
-  const ref = up($("referencia").value);
+/* ---------- peso de una unidad (por referencia) ---------- */
+// guardado por referencia: u = gramos por unidad, s = cuánto varía una unidad (desviación), dif = diferencia entre los 2 grupos
+function calDe(ref){ return ls.get("cp-unidad", {})[ref] || null; }
+// cuántas unidades caben en un puñado sin que la variación acumulada ni la pesa confundan una unidad
+function maxPunado(c){
+  const r = resol(), lim = (0.2*c.u)**2 - r*r/6;
+  return lim <= 0 ? 0 : Math.floor(Math.min(500, lim/(c.s*c.s)));
+}
+function pintarCal(){
+  const ref = up($("referencia").value), c = ref ? calDe(ref) : null;
+  $("calRef").textContent = ref ? "— " + ref : "";
+  $("calForm").hidden = !!c; $("calOtra").hidden = !c;
+  if(!ref){ $("calEstado").textContent = "Escribe la referencia."; return; }
+  if(!c){ $("calEstado").innerHTML = `Pon <b>10 unidades</b> en la caja y escribe lo que marca la pesa. Saca esas, pon <b>otras 10</b> y escribe ese peso.`; return; }
+  const m = maxPunado(c);
+  $("calEstado").innerHTML = `<b class="ok">1 unidad = ${fmt(c.u, 2)} g</b> · puñados de hasta <b>${m}</b> unidades.` +
+    (c.dudosa ? ` <b class="warn">Ojo: los dos grupos de 10 pesaron distinto (${fmt(c.dif*100, 1)} %).</b>` : "");
+}
+$("calBtn").onclick = () => {
+  const ref = up($("referencia").value), t = tara(), g1 = num($("g1").value), g2 = num($("g2").value);
   if(!ref){ msg("Escribe primero la referencia.", true); return; }
-  // sin llave de Gemini no se intenta nada (antes se iba al servidor de la hoja, que no cuenta, y fallaba con "Load failed")
-  if(!gemKey() && !P.ia){ faltaLlave(); return; }
-  $("revisar").hidden = false; $("trabajando").hidden = false; $("revCuerpo").hidden = true;
-  $("revisar").scrollIntoView({ block:"start", behavior:"smooth" });
-  try{
-    const im = await leerArchivo(f);
-    // 1600 px en el lado largo: detalle suficiente para separar unidades pegadas y una subida liviana con datos del celular
-    const env = achicar(im, 1600, 0.82);
-    let r;
-    if(gemKey()) r = await contarGemini(env, ref, ejemploDe(ref));
-    else r = await post({ accion:"contarIA", referencia:ref, foto:env.url, ancho:env.c.width, alto:env.c.height, ejemplo: ejemploDe(ref) || "" });
-    revisar(env.c, r.puntos || [], r.dudas || "");
-  }catch(err){
-    $("revisar").hidden = true;
-    const red = err instanceof TypeError;   // "Load failed" / "Failed to fetch": la petición ni llegó
-    msg(red ? "No hubo conexión con Gemini (la foto no salió del celular). Revisa el internet y vuelve a tomarla. Si sigue, en Ajustes toca \"Probar llave\"."
-            : "No se pudo contar: " + err.message, true);
+  if(!(t >= 0)){ msg("Escribe el peso de la caja vacía.", true); $("tara").focus(); return; }
+  if(!(g1 > t) || !(g2 > t)){ msg("Los dos pesos deben ser de la caja CON las 10 unidades (más que la caja vacía).", true); return; }
+  const w1 = (g1 - t)/10, w2 = (g2 - t)/10, u = (w1 + w2)/2, dif = Math.abs(w1 - w2)/u;
+  // diferencia entre dos sumas de 10 → variación de UNA unidad (con un mínimo del 1 % para no confiarse con una sola medición)
+  const s = Math.max(Math.abs(g1 - g2)/Math.sqrt(20), u*0.01);
+  if(dif > 0.04){
+    msg(`Los dos grupos de 10 pesaron muy distinto (${fmt(w1*10,1)} g y ${fmt(w2*10,1)} g de producto, ${fmt(dif*100,1)} %). Revisa que no haya otra cosa en la caja y pesa otra vez. Si vuelve a pasar, esta referencia NO se puede contar por peso: cuéntala a mano.`, true);
+    return;
   }
+  const t2 = ls.get("cp-unidad", {}); t2[ref] = { u, s, dif, dudosa: dif > 0.02, fecha: Date.now() }; ls.set("cp-unidad", t2);
+  $("g1").value = ""; $("g2").value = "";
+  pintarCal(); msg("Listo. Saca las unidades, echa un puñado y escribe el peso.");
+  $("gramos").focus();
 };
-function faltaLlave(){
-  msg("Falta la llave de Gemini en este celular: abre Ajustes (abajo), pégala en \"Llave de Gemini\" y toca \"Probar llave\".", true);
-  const d = $("gemKey").closest("details"); if(d) d.open = true;
-  $("gemKey").scrollIntoView({ block:"center", behavior:"smooth" }); $("gemKey").focus();
-}
+$("recalBtn").onclick = () => {
+  const ref = up($("referencia").value), t = ls.get("cp-unidad", {}); delete t[ref]; ls.set("cp-unidad", t); pintarCal(); $("g1").focus();
+};
 
-/* ---------- Gemini (desde el celular) ---------- */
-// la llave puede venir de Ajustes o, si no hay, de la que ya está guardada en el Informe de Reuniones (mismo sitio)
-function gemKey(){
-  const k = $("gemKey").value.trim(); if(k) return k;
-  try{ const c = JSON.parse(localStorage.getItem("ir_config") || "{}"); return String(c.geminiKey || "").trim(); }catch(e){ return ""; }
+/* ---------- puñados ---------- */
+function calcular(){
+  const ref = up($("referencia").value), c = calDe(ref), t = tara(), g = num($("gramos").value);
+  if(!ref){ msg("Escribe primero la referencia.", true); return; }
+  if(!c){ msg("Primero el paso 1: el peso de una unidad de esta referencia.", true); $("g1").focus(); return; }
+  if(!(g > 0)){ msg("Escribe lo que marca la pesa.", true); $("gramos").focus(); return; }
+  if(!(t >= 0)){ msg("Escribe el peso de la caja vacía.", true); $("tara").focus(); return; }
+  const neto = g - t;
+  if(neto < c.u*0.5){ msg(neto < 0 ? "Pesa menos que la caja vacía: revisa el número o el peso de la caja." : "Eso es menos de una unidad: ¿está vacía la caja?", true); return; }
+  const x = neto/c.u, n = Math.round(x), resto = Math.abs(x - n);
+  // incertidumbre en unidades: variación de cada unidad acumulada + lectura de la pesa
+  const sd = Math.sqrt(n*c.s*c.s + resol()*resol()/6)/c.u;
+  const av = [];
+  if(resto > 0.3) av.push(`No cuadra: da ${fmt(x, 2)} unidades, no un número redondo. Revisa que no haya otra cosa en la caja (etiqueta, bolsa, otra referencia) y vuelve a pesar.`);
+  else if(sd > 0.2) av.push(`Puñado muy grande para contar seguro por peso: divídelo en dos (máximo ${maxPunado(c)} unidades por puñado).`);
+  if(c.dudosa) av.push("Esta referencia varía de peso entre unidades: revisa con cuidado.");
+  P.actual = { n, g, neto, x, dudoso: av.length > 0 };
+  $("calc").hidden = false; $("calc").classList.toggle("mal", av.length > 0);
+  $("calcN").textContent = n;
+  $("calcDet").textContent = `${fmt(g, 1)} g − ${fmt(t, 1)} g de caja = ${fmt(neto, 1)} g ÷ ${fmt(c.u, 2)} g = ${fmt(x, 2)}`;
+  $("calcAv").textContent = av.join(" "); $("calcAv").hidden = !av.length;
+  $("sumarBtn").textContent = av.length ? `Sumar ${n} de todas formas` : `Sumar ${n}`;
+  $("calc").scrollIntoView({ block:"nearest", behavior:"smooth" });
 }
-function gemModelo(){ return $("gemModel").value.trim() || "gemini-2.5-flash"; }
-const b64 = url => String(url).replace(/^data:image\/\w+;base64,/, "");
-// Gemini detecta objetos con recuadros "box_2d" [ymin, xmin, ymax, xmax] de 0 a 1000 (su formato propio de detección);
-// el punto que se muestra es el centro de cada recuadro. 1ª prueba real (27-nov): pidiéndole PUNTOS y con "pensar"
-// encendido devolvió una cuadrícula inventada (59 en una foto de 32).
-async function contarGemini(env, ref, ejemplo){
-  const W = env.c.width, H = env.c.height;
-  const texto =
-`Detect every individual unit of the cosmetic product in the FIRST image (a top-down photo of loose units of reference "${ref}" scattered in a box).${ejemplo ? ' The SECOND image only shows what ONE unit looks like; do not detect anything in it.' : ''}
-Each unit is a small tube/bottle with a cap. Output one bounding box per unit, even when units touch each other or lie side by side; separate touching units using their caps and bodies.
-Do NOT detect the box, the paper, tape, shadows, reflections or empty areas. If there are fewer units, return fewer boxes; never guess positions.
-Output a JSON list where each entry contains the 2D bounding box in "box_2d" ([ymin, xmin, ymax, xmax] normalized to 0-1000) and "label": "unidad".`;
-  const partes = [{ inline_data:{ mime_type:"image/jpeg", data:b64(env.url) } }];
-  if(ejemplo) partes.push({ inline_data:{ mime_type:"image/jpeg", data:b64(ejemplo) } });
-  partes.push({ text:texto });
-  const gc = { temperature:0.5, responseMimeType:"application/json" };
-  // para detectar objetos Google recomienda no "pensar" (en los modelos flash se puede apagar)
-  if(/flash/i.test(gemModelo())) gc.thinkingConfig = { thinkingBudget:0 };
-  const cuerpo = { contents:[{ parts:partes }], generationConfig:gc };
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModelo())}:generateContent`,
-    { method:"POST", headers:{ "Content-Type":"application/json", "x-goog-api-key":gemKey() }, body:JSON.stringify(cuerpo) });
-  if(!res.ok){
-    const t = (await res.text()).slice(0, 200);
-    if(res.status === 400 && /API key/i.test(t)) throw new Error("la llave de Gemini no sirve. Revísala en Ajustes.");
-    if(res.status === 404) throw new Error(`el modelo "${gemModelo()}" no existe. Prueba con gemini-2.5-flash.`);
-    if(res.status === 429) throw new Error("Gemini dice que se pasó el límite de uso. Espera un minuto y vuelve a tomar la foto.");
-    throw new Error("Gemini " + res.status + ": " + t);
-  }
-  const j = await res.json();
-  const txt = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
-  if(!txt.trim()) throw new Error("Gemini no devolvió respuesta. Toma otra foto.");
-  let d; try{ d = JSON.parse(txt.replace(/^```(json)?|```$/gm, "")); }catch(e){ const m = txt.match(/\[[\s\S]*\]/); d = m ? JSON.parse(m[0]) : null; }
-  const lista = Array.isArray(d) ? d : (d && (d.unidades || d.boxes || d.detections)) || null;
-  if(!lista) throw new Error("no entendí la respuesta de Gemini. Toma otra foto.");
-  const cajas = lista.map(u => u && (u.box_2d || u.box)).filter(b => Array.isArray(b) && b.length >= 4 && b.every(v => isFinite(+v)))
-    .map(b => b.map(Number)).filter(([y0,x0,y1,x1]) => y1 > y0 && x1 > x0);
-  // recuadros casi iguales = la misma unidad dos veces
-  const unicas = [];
-  cajas.forEach(b => { if(!unicas.some(o => solape(o, b) > 0.7)) unicas.push(b); });
-  const puntos = unicas.map(([y0,x0,y1,x1]) => [Math.round((x0+x1)/2/1000*W), Math.round((y0+y1)/2/1000*H)]);
-  if(pareceCuadricula(unicas)) throw new Error("Gemini devolvió una cuadrícula en vez de las unidades (no las encontró). Toma otra foto más cerca, con buena luz.");
-  return { puntos, dudas: "" };
-}
-function solape(a, b){
-  const iy = Math.min(a[2],b[2]) - Math.max(a[0],b[0]), ix = Math.min(a[3],b[3]) - Math.max(a[1],b[1]);
-  if(iy <= 0 || ix <= 0) return 0;
-  const ar = r => (r[2]-r[0])*(r[3]-r[1]);
-  return iy*ix / Math.min(ar(a), ar(b));
-}
-// respuesta inventada: todas las cajas del mismo tamaño y alineadas en filas y columnas exactas
-function pareceCuadricula(cajas){
-  if(cajas.length < 12) return false;
-  const cx = cajas.map(b => Math.round((b[1]+b[3])/2)), cy = cajas.map(b => Math.round((b[0]+b[2])/2));
-  const distintos = a => new Set(a).size;
-  return distintos(cx) <= Math.ceil(cajas.length/3) && distintos(cy) <= Math.ceil(cajas.length/3);
-}
-function pintarGem(){
-  const propia = $("gemKey").value.trim(), k = gemKey();
-  $("gemEstado").innerHTML = propia ? 'Usando la llave de Gemini de este celular.'
-    : k ? 'Usando la llave de Gemini guardada en el Informe de Reuniones.'
-    : '<b class="n">Falta la llave de Gemini</b> para contar.';
-}
-// prueba la llave y el modelo con una consulta mínima (sin foto)
-$("gemProbar").onclick = async () => {
-  $("gemKey").value = $("gemKey").value.trim(); ls.set("cf-gemkey", $("gemKey").value);
-  const k = gemKey(), el = $("gemEstado");
-  if(!k){ el.innerHTML = '<b class="n">Falta la llave de Gemini.</b>'; return; }
-  el.textContent = "Probando…";
-  try{
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModelo())}`, { headers:{ "x-goog-api-key":k } });
-    el.innerHTML = res.ok ? '<b class="v">✓ La llave sirve</b> y el modelo ' + esc(gemModelo()) + ' existe. Ya puedes contar.'
-      : res.status === 404 ? '<b class="n">La llave sirve, pero el modelo "' + esc(gemModelo()) + '" no existe.</b> Déjalo vacío (usa gemini-2.5-flash).'
-      : (res.status === 400 || res.status === 403) ? '<b class="n">La llave no sirve</b> (o está restringida a otro sitio). Cópiala otra vez de Google AI Studio.'
-      : '<b class="n">Gemini respondió ' + res.status + '.</b> Intenta en un momento.';
-  }catch(e){ el.innerHTML = '<b class="n">No hubo conexión con Gemini.</b> Revisa el internet del celular.'; }
+$("contarBtn").onclick = calcular;
+$("gramos").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); calcular(); } });
+$("sumarBtn").onclick = () => {
+  const a = P.actual; if(!a) return;
+  P.tandas.push(a); P.total += a.n; P.actual = null;
+  $("calc").hidden = true; $("gramos").value = ""; render();
+  msg(`Puñado ${P.tandas.length}: ${a.n}. Vacía la caja, echa otro puñado y escribe el peso. Al terminar: "Enviar conteo".`);
+  $("gramos").focus();
 };
-function revisar(foto, puntos, dudas){
-  const W = foto.width, H = foto.height;
-  // puntos fuera de la foto (no debería pasar) se descartan
-  const pts = puntos.filter(([x,y]) => x >= 0 && y >= 0 && x < W && y < H).map(([x,y]) => ({ x, y, ia:true, quitado:false }));
-  // la revisión muestra solo la zona donde están las unidades (más margen): en el celular se ven más grandes
-  let crop = { x0:0, y0:0, w:W, h:H };
-  if(pts.length >= 3){
-    const xs = pts.map(p => p.x), ys = pts.map(p => p.y), m = Math.max(W, H)*0.1;
-    const x0 = Math.max(0, Math.min(...xs) - m), y0 = Math.max(0, Math.min(...ys) - m);
-    const x1 = Math.min(W, Math.max(...xs) + m), y1 = Math.min(H, Math.max(...ys) + m);
-    crop = { x0:Math.round(x0), y0:Math.round(y0), w:Math.round(x1-x0), h:Math.round(y1-y0) };
-  }
-  P.revision = { foto, pts, dudas, crop };
-  $("trabajando").hidden = true; $("revCuerpo").hidden = false;
-  const alerta = [];
-  if(dudas) alerta.push("La IA dice: " + dudas);
-  if(!pts.length) alerta.push("La IA no vio unidades. Revisa la foto o toma otra con mejor luz.");
-  $("revAlerta").textContent = alerta.join(" "); $("revAlerta").hidden = !alerta.length;
-  pintarRev();
-}
-const radio = rv => Math.max(9, Math.round(Math.min(rv.crop.w, rv.crop.h)/40));
-const vivos = rv => rv.pts.filter(p => !p.quitado);
-function pintarRev(){
-  const rv = P.revision, cv = $("revCanvas"), c = rv.crop;
-  cv.width = c.w; cv.height = c.h;
-  const x = cv.getContext("2d"); x.drawImage(rv.foto, c.x0, c.y0, c.w, c.h, 0, 0, c.w, c.h);
-  pintarPuntos(x, rv, 1, 0);
-  $("revN").textContent = vivos(rv).length;
-}
-// dibuja los puntos numerados; k = escala del lienzo respecto al recorte, dy = espacio de la barra de arriba
-function pintarPuntos(x, rv, k, dy){
-  const R = radio(rv)*k, c = rv.crop; dy = dy || 0;
-  x.font = `700 ${Math.round(R*1.1)}px JetBrains Mono, monospace`; x.textAlign = "center"; x.textBaseline = "middle";
-  let n = 0;
-  rv.pts.forEach(p => {
-    if(p.quitado) return; n++;
-    const cx = (p.x - c.x0)*k, cy = (p.y - c.y0)*k + dy;
-    x.beginPath(); x.arc(cx, cy, R, 0, 7);
-    x.fillStyle = p.ia ? "#4cd08a" : "#ff8f3d"; x.fill();
-    x.lineWidth = Math.max(2, R/5); x.strokeStyle = "#06141b"; x.stroke();
-    x.fillStyle = "#06141b"; x.fillText(String(n), cx, cy + 1);
-  });
-  x.textAlign = "start"; x.textBaseline = "alphabetic";
-}
-// tocar un punto lo quita; tocar en otro lado agrega uno
-$("revCanvas").addEventListener("pointerdown", e => {
-  const rv = P.revision; if(!rv) return;
-  const r = $("revCanvas").getBoundingClientRect(); if(!r.width) return;
-  const x = rv.crop.x0 + (e.clientX - r.left)/r.width*rv.crop.w, y = rv.crop.y0 + (e.clientY - r.top)/r.height*rv.crop.h;
-  let cerca = null, dmin = radio(rv)*1.6;
-  rv.pts.forEach(p => { if(p.quitado) return; const d = Math.hypot(p.x-x, p.y-y); if(d < dmin){ dmin = d; cerca = p; } });
-  if(cerca){ if(cerca.ia) cerca.quitado = true; else rv.pts.splice(rv.pts.indexOf(cerca), 1); }
-  else rv.pts.push({ x:Math.round(x), y:Math.round(y), ia:false, quitado:false });
-  pintarRev();
-});
-$("okTanda").onclick = () => {
-  const rv = P.revision; if(!rv) return;
-  const n = vivos(rv).length, aj = rv.pts.filter(p => p.quitado || !p.ia).length;
-  const img = evidencia(rv, n);
-  P.tandas.push({ n, aj, img }); P.total += n; P.ajustes += aj; P.revision = null;
-  $("revisar").hidden = true; render();
-  msg(`Puñado ${P.tandas.length}: ${n}. Retira las unidades, echa otro puñado y toma la foto. Cuando termines la referencia: "Enviar conteo".`);
-  $("fotoBtn").scrollIntoView({ block:"center", behavior:"smooth" });
-};
-$("cancelTanda").onclick = () => { P.revision = null; $("revisar").hidden = true; msg("Foto descartada. Toma otra."); };
-$("deshacerBtn").onclick = () => {
-  const t = P.tandas.pop(); if(!t) return;
-  P.total -= t.n; P.ajustes -= t.aj; render(); msg(`Quité el puñado de ${t.n}.`);
-};
-// foto de evidencia: imagen + puntos + datos, a 1400 px
-function evidencia(rv, n){
-  const cr = rv.crop, k = Math.min(1, 1400/Math.max(cr.w, cr.h)), barra = 34, c = document.createElement("canvas");
-  c.width = Math.max(560, Math.round(cr.w*k)); c.height = Math.round(cr.h*k) + barra;
-  const x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height);
-  x.drawImage(rv.foto, cr.x0, cr.y0, cr.w, cr.h, 0, barra, Math.round(cr.w*k), Math.round(cr.h*k));
-  pintarPuntos(x, rv, k, barra);
-  x.fillStyle = "#0d1419"; x.fillRect(0, 0, c.width, barra);
-  x.fillStyle = "#e8eef3"; x.font = "bold 17px sans-serif";
-  const ref = up($("referencia").value) || "SIN REFERENCIA", quien = $("persona").value.trim();
-  x.fillText(`${ref} · puñado ${P.tandas.length+1} · ${n} uds · ${quien} · ${new Date().toLocaleString("es-CO")}`, 10, 23);
-  return c.toDataURL("image/jpeg", 0.62);
-}
+$("descBtn").onclick = () => { P.actual = null; $("calc").hidden = true; $("gramos").select(); };
+$("deshacerBtn").onclick = () => { const t = P.tandas.pop(); if(!t) return; P.total -= t.n; render(); msg(`Quité el puñado de ${t.n}.`); };
 function render(){
-  $("total").textContent = P.total; $("nTandas").textContent = P.tandas.length;
-  $("detTandas").textContent = P.tandas.length ? "(" + P.tandas.map(t=>t.n).join(" + ") + ")" : "";
-  $("deshacerBtn").disabled = !P.tandas.length;
-  const th = $("thumbs"); th.textContent = "";
-  P.tandas.forEach((t,i) => { const f = document.createElement("figure"), im = new Image(), cap = document.createElement("figcaption");
-    im.src = t.img; im.alt = `Puñado ${i+1}`; cap.textContent = `${i+1}: ${t.n}`; f.append(im, cap); th.append(f); });
+  $("total").textContent = P.total; $("nTandas").textContent = P.tandas.length; $("deshacerBtn").disabled = !P.tandas.length;
+  const l = $("lista"); l.textContent = "";
+  P.tandas.forEach((t,i) => { const s = document.createElement("span"); s.innerHTML = `${i+1}: <b>${t.n}</b> (${esc(fmt(t.g,0))} g)${t.dudoso ? " ⚠" : ""}`; l.append(s); });
 }
 
 /* ---------- envío a la hoja + cola sin conexión ---------- */
 function apiUrl(){ return String($("api").value||"").trim(); }
 function nuevoId(){ try{ return crypto.randomUUID(); }catch(e){ return Date.now()+"-"+Math.random().toString(36).slice(2); } }
 function hist(){ return ls.get("ci-hist", []); }
-// el historial guarda las fotos solo mientras el conteo no se ha enviado; si no caben en el celular, se guardan sin fotos
-function setHist(h){
-  h = h.slice(0,200).map(r => r.enviado && r.fotos ? { ...r, fotos:undefined } : r);
-  if(!ls.set("ci-hist", h)){ mem["ci-hist"] = JSON.stringify(h); try{ localStorage.setItem("ci-hist", JSON.stringify(h.map(r => ({ ...r, fotos:undefined })))); }catch(e){} }
-  renderHist();
-}
+function setHist(h){ ls.set("ci-hist", h.slice(0,200).map(r => r.enviado && r.fotos ? { ...r, fotos:undefined } : r)); renderHist(); }
 async function post(reg){
   const url = apiUrl();
   if(!/^https:\/\/script\.google\.com\//.test(url)) throw new Error("sin-servidor");
@@ -437,46 +297,40 @@ async function post(reg){
   return j;
 }
 $("sendBtn").onclick = async () => {
-  const persona = $("persona").value.trim(), ref = up($("referencia").value);
+  const persona = $("persona").value.trim(), ref = up($("referencia").value), c = calDe(ref);
   if(!persona || !ref){ showResult("bad", "Faltan datos", "Escribe quién cuenta y la referencia antes de enviar."); return; }
-  if(P.revision){ showResult("warn", "Primero termina de revisar la foto", "Toca \"Sumar\" o \"Descartar foto\"."); return; }
-  if(!P.tandas.length){ showResult("warn", "No has sumado ningún puñado", "Toma la foto del puñado, revisa y toca \"Sumar\"."); return; }
-  const reg = { id:nuevoId(), t:Date.now(), persona, referencia:ref, cantidad:P.total, otros:0, ajustes:P.ajustes,
-                modo:"foto IA", conFoto:true, tandas:P.tandas.map(t=>t.n), fotos:P.tandas.map(t=>t.img), enviado:false };
+  if(P.actual){ showResult("warn", "Primero suma o descarta el último puñado", ""); return; }
+  if(!P.tandas.length){ showResult("warn", "No has sumado ningún puñado", "Escribe el peso del puñado, \"Calcular\" y \"Sumar\"."); return; }
+  const reg = { id:nuevoId(), t:Date.now(), persona, referencia:ref, cantidad:P.total, otros:0,
+                ajustes:P.tandas.filter(t => t.dudoso).length,                       // puñados sumados aunque "no cuadraban"
+                modo:`peso ${c ? fmt(c.u,2)+" g/u" : ""} caja ${fmt(tara(),0)} g`, conFoto:false,
+                tandas:P.tandas.map(t => t.n), enviado:false };
   const h = hist(); h.unshift(reg); setHist(h);
   remember("ci-refs", ref); ls.set("ci-persona", persona);
   $("sendBtn").disabled = true;
-  try{
-    const j = await post(reg);
-    marcar(reg.id, j.resumen);
-    explicar(j.resumen, reg.cantidad, j.fotos);
-  }catch(e){
+  try{ const j = await post(reg); marcar(reg.id, j.resumen); explicar(j.resumen, reg.cantidad); }
+  catch(e){
     showResult("warn", `Guardado en el celular: ${ref} = ${reg.cantidad}`,
-      e.message==="sin-servidor" ? "Falta poner la dirección del servidor en Ajustes. Se envía cuando la configures." : "No hubo conexión con la hoja. Queda pendiente y se reintenta solo (no cierres la página: lleva fotos).");
+      e.message==="sin-servidor" ? "Falta poner la dirección del servidor en Ajustes. Se envía cuando la configures." : "No hubo conexión con la hoja. Queda pendiente y se reintenta solo.");
   }finally{ $("sendBtn").disabled = false; }
-  P.total = 0; P.ajustes = 0; P.tandas = []; render();
-  $("referencia").value = ""; pintarTam(); $("referencia").focus();
-  msg("Siguiente referencia: escríbela y toma la foto del primer puñado.");
+  P.total = 0; P.tandas = []; render();
+  $("referencia").value = ""; pintarCal(); $("referencia").focus();
+  msg("Siguiente referencia: escríbela. Si es nueva, pesa los dos grupos de 10.");
 };
 function marcar(id, resumen){
   const h = hist(); const r = h.find(x => x.id===id);
   if(r){ r.enviado = true; if(resumen) r.estado = resumen.estado; }
   setHist(h);
 }
-function explicar(rs, cant, fotos){
-  const nota = fotos === undefined ? " (El servidor no guardó las fotos: hay que actualizarlo.)" : "";
-  if(!rs){ showResult("ok", "Enviado", nota); return; }
+function explicar(rs, cant){
+  if(!rs){ showResult("ok", "Enviado", ""); return; }
   const otros = rs.cantidades.slice(0,-1).join(", ");
-  if(rs.estado==="Coincide") showResult("ok", `Coincide ✓ Cantidad final: ${rs.final}`, "Otra persona contó lo mismo. Esta referencia queda cerrada." + nota);
-  else if(rs.estado==="Diferencia") showResult("bad", `No coincide: tú ${cant}, antes ${otros}`, "Revisen las fotos de los puñados en la hoja; si no se aclara, que otra persona cuente otra vez." + nota);
-  else if(rs.estado==="Misma persona") showResult("warn", "Enviado, pero el 2º conteo debe ser de otra persona", "Tus dos conteos no cuentan como verificación." + nota);
-  else showResult("info", `Enviado: 1er conteo = ${cant}`, "Falta que otra persona haga el 2º conteo de esta referencia." + nota);
+  if(rs.estado==="Coincide") showResult("ok", `Coincide ✓ Cantidad final: ${rs.final}`, "Otra persona contó lo mismo. Esta referencia queda cerrada.");
+  else if(rs.estado==="Diferencia") showResult("bad", `No coincide: tú ${cant}, antes ${otros}`, "Que otra persona cuente otra vez esta referencia.");
+  else if(rs.estado==="Misma persona") showResult("warn", "Enviado, pero el 2º conteo debe ser de otra persona", "Tus dos conteos no cuentan como verificación.");
+  else showResult("info", `Enviado: 1er conteo = ${cant}`, "Falta que otra persona haga el 2º conteo de esta referencia (con su propia pesada de las 10).");
 }
-async function reintentar(){
-  for(const r of hist().filter(r => !r.enviado)){
-    try{ const j = await post(r); marcar(r.id, j.resumen); }catch(e){ break; }
-  }
-}
+async function reintentar(){ for(const r of hist().filter(r => !r.enviado)){ try{ const j = await post(r); marcar(r.id, j.resumen); }catch(e){ break; } } }
 $("retryBtn").onclick = reintentar;
 window.addEventListener("online", reintentar);
 function showResult(kind, title, detail){
@@ -504,18 +358,16 @@ async function checkServer(){
   if(!url){ el.innerHTML = 'Servidor: <b class="warn">sin configurar</b>'; return; }
   try{
     const r = await fetch(url + (url.includes("?")?"&":"?") + "ping=1"); const j = await r.json();
-    const v = parseFloat(j.version) || 0;
-    P.ia = !!j.ia;
-    // el servidor guarda los conteos; contar lo hace Gemini desde el celular
-    el.innerHTML = !j.ok ? 'Servidor: <b class="bad">responde con error</b>'
-      : v < 1.2 ? 'Servidor: <b class="ok">conectado</b> <b class="warn">(sin guardar fotos: actualízalo)</b>'
-      : 'Servidor: <b class="ok">conectado</b>';
+    el.innerHTML = j.ok ? 'Servidor: <b class="ok">conectado</b>' : 'Servidor: <b class="bad">responde con error</b>';
     if(j.ok) reintentar();
   }catch(e){ el.innerHTML = 'Servidor: <b class="bad">sin conexión</b>'; }
 }
 $("api").onchange = checkServer;
 $("clave").onchange = () => ls.set("ci-clave", $("clave").value.trim());
 $("persona").onchange = () => ls.set("ci-persona", $("persona").value.trim());
+$("tara").onchange = () => { ls.set("cp-tara", $("tara").value.trim()); pintarCal(); };
+$("res").onchange = () => { ls.set("cp-res", $("res").value); pintarCal(); };
+$("referencia").addEventListener("input", () => { pintarCal(); $("calc").hidden = true; P.actual = null; });
 
 /* ---------- inicio ---------- */
 function msg(t,err){ $("msg").textContent=t; $("msg").classList.toggle("err",!!err); }
@@ -523,10 +375,9 @@ const API_POR_DEFECTO = "";
 $("api").value = ls.get("ci-api", "") || API_POR_DEFECTO;
 $("clave").value = ls.get("ci-clave", "");
 $("persona").value = ls.get("ci-persona", "");
-$("gemKey").value = ls.get("cf-gemkey", ""); $("gemModel").value = ls.get("cf-gemmodel", "");
-$("gemKey").onchange = () => { ls.set("cf-gemkey", $("gemKey").value.trim()); pintarGem(); };
-$("gemModel").onchange = () => ls.set("cf-gemmodel", $("gemModel").value.trim());
-fillLists(); renderHist(); render(); pintarTam(); pintarGem(); checkServer();
+$("tara").value = ls.get("cp-tara", "415");
+$("res").value = ls.get("cp-res", "1");
+fillLists(); renderHist(); render(); pintarCal(); checkServer();
 </script>
 </body>
 </html>
