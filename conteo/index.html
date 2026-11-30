@@ -6,105 +6,103 @@
 <title>Conteo por Peso ANI-K</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@700&display=swap">
 <style>
-/* Pantalla de operación en el celular: datos → peso de una unidad → gramos de cada puñado → total y Enviar. Oscuro fijo. */
+/* Pantalla de operación en el celular: datos → peso de una unidad → gramos de cada puñado → total y Enviar.
+   Estilo claro de la marca de despachos: crema, azul marino y naranja; claro se lee mejor bajo la luz de bodega. */
 :root{
-  --bg:#0d1419; --surface:#162029; --line:#2a3946; --fg:#e8eef3; --muted:#93a3b1;
-  --accent:#4fb3d4; --hot:#ff8f3d; --ok:#4cd08a; --warn:#e0b04a; --bad:#f07a72;
+  --bg:#f5efe4; --surface:#fffdf8; --line:#e4d9c6; --fg:#14213d; --muted:#6b6f7d;
+  --navy:#14213d; --navy-2:#22335a; --accent:#e8772e; --accent-2:#fbe3cf;
+  --ok:#2f8f5b; --ok-2:#ddf1e5; --warn:#b26b12; --warn-2:#fbecd2; --bad:#c0392b; --bad-2:#f8dcd8;
   --f-body:"Inter",system-ui,sans-serif; --f-num:"JetBrains Mono",ui-monospace,monospace;
-  color-scheme:dark;
+  --sombra:0 1px 2px rgba(20,33,61,.06),0 4px 14px rgba(20,33,61,.06);
+  color-scheme:light;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px}
-.wrap{max-width:900px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) 40px max(12px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px}
-.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-h1{font-size:1.15rem;margin:0;flex:1}
-a{color:var(--accent)}
-.srv{font-size:.8rem;color:var(--muted)}
-.srv b.ok{color:var(--ok)} .srv b.bad{color:var(--bad)} .srv b.warn{color:var(--warn)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.field{display:flex;flex-direction:column;gap:4px;font-size:.88rem;min-width:0}
-.field span{color:var(--muted)}
-input[type=text],select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%}
-input.big{font-size:1.05rem;font-weight:600;text-transform:uppercase}
-input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.tam{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:.9rem;color:var(--muted)}
-.tam b.ok{color:var(--ok)} .tam b.warn{color:var(--warn)}
-.tam span{flex:1;min-width:200px}
-.counter{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.counter .n{font-family:var(--f-num);font-size:4rem;line-height:1;font-variant-numeric:tabular-nums;min-width:2ch}
-.counter .side{display:flex;flex-direction:column;gap:2px;color:var(--muted);font-size:.88rem;min-width:0}
-.counter .side b{color:var(--fg)}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:14px}
+/* franja de arriba en azul marino */
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--navy);color:#fff;margin:0 calc(-1*max(14px,env(safe-area-inset-left)));padding:16px max(14px,env(safe-area-inset-left)) 14px;border-bottom:4px solid var(--accent)}
+h1{font-size:1.15rem;margin:0;flex:1;letter-spacing:.01em;white-space:nowrap}
+.field.ancho{grid-column:1/-1;order:-1}
+h1::before{content:"ANI-K · ";color:var(--accent);font-weight:700}
+a{color:var(--navy-2);font-weight:600}
+.srv{font-size:.8rem;color:#c9cfdc}
+.srv b.ok{color:#7fd6a3} .srv b.bad{color:#ff9b8f} .srv b.warn{color:#ffc76b}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--sombra)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:5px;font-size:.86rem;min-width:0}
+.field span{color:var(--muted);font-weight:600}
+input[type=text],select{font:inherit;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--fg);width:100%}
+input[type=text]:focus,select:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-2)}
+input.big{font-size:1.05rem;font-weight:700;text-transform:uppercase}
+.counter{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--navy);color:#fff;border:0;border-radius:14px;padding:16px 18px;box-shadow:var(--sombra)}
+.counter .n{font-family:var(--f-num);font-size:4rem;line-height:1;font-variant-numeric:tabular-nums;min-width:2ch;color:#fff}
+.counter .side{display:flex;flex-direction:column;gap:3px;color:#c9cfdc;font-size:.9rem;min-width:0}
+.counter .side b{color:var(--accent)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button,label.btn{font:inherit;font-weight:600;border-radius:8px;padding:10px 14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-button.primary{background:var(--accent);border-color:var(--accent);color:#06141b}
-label.foto{background:var(--hot);border-color:var(--hot);color:#1a0d02;font-size:1.15rem;padding:16px 22px;flex:1;min-width:220px}
-label.foto svg{width:24px;height:24px}
-button.send{background:var(--ok);border-color:var(--ok);color:#06180e;font-size:1.05rem;padding:12px 20px}
-button.mini{font-family:var(--f-num);font-size:1.1rem;padding:8px 14px}
+button{font:inherit;font-weight:700;border-radius:10px;padding:11px 16px;border:1.5px solid var(--line);background:#fff;color:var(--navy);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+button.send{background:var(--accent);border-color:var(--accent);color:#fff;font-size:1.05rem;padding:12px 22px}
 button:disabled{opacity:.45;cursor:not-allowed}
-:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
-.revisar{border:2px solid var(--hot);border-radius:10px;padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:10px}
-.revisar p{margin:0}
-.revisar .big{font-family:var(--f-num);font-size:1.8rem}
-.revisar .alerta{color:var(--warn);font-weight:600}
-.revisar canvas{width:100%;height:auto;border-radius:8px;background:#000;touch-action:manipulation;display:block}
-.trabajando{color:var(--muted);font-weight:600;text-align:center;padding:24px}
-.thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-.thumbs figure{margin:0;flex:none;text-align:center;font-size:.8rem;color:var(--muted)}
-.thumbs img{height:72px;border-radius:6px;border:1px solid var(--line);display:block}
-.result{border-radius:10px;padding:12px 14px;border:1px solid currentColor;font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.result{border-radius:12px;padding:12px 14px;border:1.5px solid currentColor;font-weight:700}
 .result small{display:block;font-weight:400;color:var(--fg);margin-top:4px}
-.result.ok{color:var(--ok)} .result.bad{color:var(--bad)} .result.warn{color:var(--warn)} .result.info{color:var(--accent)}
-details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
-summary{cursor:pointer;font-weight:600}
+.result.ok{color:var(--ok);background:var(--ok-2)} .result.bad{color:var(--bad);background:var(--bad-2)}
+.result.warn{color:var(--warn);background:var(--warn-2)} .result.info{color:var(--navy-2);background:#e6ebf5}
+details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;color:var(--navy)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
-input[type=range]{width:100%}
 .msg{color:var(--muted);font-size:.9rem;min-height:1.3em}
-.msg.err{color:var(--bad)}
-ol.tips{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:.9rem}
-.tips li{margin-bottom:4px}
+.msg.err{color:var(--bad);font-weight:600}
+ol.tips{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:.9rem}
+.tips li{margin-bottom:5px}
+.tips b{color:var(--fg)}
 table{width:100%;border-collapse:collapse;font-size:.88rem}
-td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:600}
 td.num{text-align:right;font-family:var(--f-num)}
-.st-ok{color:var(--ok)} .st-pend{color:var(--warn)}
-.punto-ayuda{color:var(--muted);font-size:.88rem;margin:8px 0 0}
-.punto-ayuda b.v{color:var(--ok)} .punto-ayuda b.n{color:var(--hot)}
-input.gramos{font-family:var(--f-num);font-size:2rem;font-weight:700;padding:10px 12px;text-align:right}
+.st-ok{color:var(--ok);font-weight:600} .st-pend{color:var(--warn);font-weight:600}
+input.gramos{font-family:var(--f-num);font-size:2.2rem;font-weight:700;padding:10px 14px;text-align:right;border-width:2px}
 input[type=text].num{font-family:var(--f-num);text-align:right}
-.paso{font-size:.8rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
-.cal{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+/* número de paso en círculo naranja */
+.paso{display:flex;align-items:center;gap:8px;font-size:.82rem;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px}
+.paso i{font-style:normal;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:.8rem}
+.paso span{color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0}
+.cal{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:10px}
 .estado{font-size:.92rem;color:var(--muted);margin:0}
 .estado b.ok{color:var(--ok)} .estado b.warn{color:var(--warn)} .estado b.bad{color:var(--bad)}
-.calc{border:2px solid var(--accent);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
-.calc.mal{border-color:var(--warn)}
-.calc .r{font-family:var(--f-num);font-size:2.4rem;font-weight:700;line-height:1}
-.calc .det{color:var(--muted);font-size:.88rem}
-.calc .av{color:var(--warn);font-weight:600;font-size:.92rem}
+.calc{background:var(--surface);border:2px solid var(--ok);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--sombra)}
+.calc.mal{border-color:var(--warn);background:#fffaf1}
+.calc .r{font-family:var(--f-num);font-size:2.6rem;font-weight:700;line-height:1;color:var(--navy)}
+.calc .det{color:var(--muted);font-size:.86rem;font-family:var(--f-num)}
+.calc .av{color:var(--warn);font-weight:700;font-size:.92rem}
+.calc button.send{background:var(--ok);border-color:var(--ok)}
+.calc.mal button.send{background:var(--warn);border-color:var(--warn)}
 .lista{display:flex;flex-wrap:wrap;gap:6px}
-.lista span{font-family:var(--f-num);font-size:.85rem;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted)}
-.lista span b{color:var(--fg)}
+.lista span{font-family:var(--f-num);font-size:.85rem;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 11px;color:var(--muted)}
+.lista span b{color:var(--navy)}
+.pie{display:flex;gap:16px;flex-wrap:wrap;font-size:.86rem}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <h1>Conteo por Peso</h1>
+    <h1>Conteo por peso</h1>
     <span class="srv" id="srv">Servidor: <b class="warn">sin configurar</b></span>
   </div>
 
   <section class="card">
     <div class="fields">
       <label class="field"><span>Quién cuenta</span><input type="text" id="persona" autocomplete="name" placeholder="Tu nombre"></label>
-      <label class="field"><span>Referencia</span><input type="text" id="referencia" class="big" list="refs" placeholder="Ej. TEXTER SERUM 04" autocomplete="off"></label>
+      <label class="field ancho"><span>Referencia</span><input type="text" id="referencia" class="big" list="refs" placeholder="Ej. TEXTER SERUM 04" autocomplete="off"></label>
       <label class="field"><span>Caja vacía (g)</span><input type="text" id="tara" class="num" inputmode="decimal" placeholder="415"></label>
     </div>
     <datalist id="refs"></datalist>
   </section>
 
   <section class="card" id="calCard">
-    <p class="paso">1 · Peso de una unidad <span id="calRef"></span></p>
+    <p class="paso"><i>1</i> Peso de una unidad <span id="calRef"></span></p>
     <p class="estado" id="calEstado">Escribe la referencia.</p>
     <div id="calForm">
       <div class="cal">
@@ -117,7 +115,7 @@ input[type=text].num{font-family:var(--f-num);text-align:right}
   </section>
 
   <section class="card" id="pesoCard">
-    <p class="paso">2 · Peso de cada puñado</p>
+    <p class="paso"><i>2</i> Peso de cada puñado</p>
     <label class="field"><span>Caja + puñado (g)</span><input type="text" id="gramos" class="gramos" inputmode="decimal" placeholder="0" autocomplete="off" enterkeyhint="done"></label>
     <div class="row" style="margin-top:10px"><button class="primary" id="contarBtn" style="flex:1;font-size:1.1rem;padding:14px">Calcular unidades</button></div>
   </section>
@@ -175,7 +173,7 @@ input[type=text].num{font-family:var(--f-num);text-align:right}
       <li>Si la página dice <b>"no cuadra"</b>, revisa que no haya otra cosa en la caja y vuelve a pesar.</li>
     </ol>
   </details>
-  <div class="row" style="gap:16px"><a href="foto.html">Conteo por foto (en prueba)</a><a href="movimiento.html">Modo en movimiento</a></div>
+  <div class="pie"><a href="foto.html">Conteo por foto (en prueba)</a><a href="movimiento.html">Modo en movimiento</a></div>
 </div>
 
 <script>
@@ -213,7 +211,7 @@ function maxPunado(c){
 }
 function pintarCal(){
   const ref = up($("referencia").value), c = ref ? calDe(ref) : null;
-  $("calRef").textContent = ref ? "— " + ref : "";
+  $("calRef").textContent = ref ? "· " + ref : "";
   $("calForm").hidden = !!c; $("calOtra").hidden = !c;
   if(!ref){ $("calEstado").textContent = "Escribe la referencia."; return; }
   if(!c){ $("calEstado").innerHTML = `Pon <b>10 unidades</b> en la caja y escribe lo que marca la pesa. Saca esas, pon <b>otras 10</b> y escribe ese peso.`; return; }
