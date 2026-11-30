@@ -76,6 +76,13 @@ input[type=text].num{font-family:var(--f-num);text-align:right}
 .calc.mal{border-color:var(--warn);background:#fffaf1}
 .calc .r{font-family:var(--f-num);font-size:2.6rem;font-weight:700;line-height:1;color:var(--navy)}
 .calc .det{color:var(--muted);font-size:.86rem;font-family:var(--f-num)}
+.calc .error{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.calc .error div{background:var(--bg);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.calc .error span{font-size:.75rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.calc .error b{font-family:var(--f-num);font-size:1rem;color:var(--navy)}
+#calcVer,.mano-res{font-weight:700;font-size:.92rem}
+#calcVer.bien,.mano-res.bien{color:var(--ok)} #calcVer.mal,.mano-res.mal{color:var(--warn)}
+.counter .deriva{color:#ffc76b;font-weight:700}
 .calc .av{color:var(--warn);font-weight:700;font-size:.92rem}
 .calc button.send{background:var(--ok);border-color:var(--ok)}
 .calc.mal button.send{background:var(--warn);border-color:var(--warn)}
@@ -123,7 +130,14 @@ input[type=text].num{font-family:var(--f-num);text-align:right}
   <div class="calc" id="calc" hidden>
     <div><span class="r" id="calcN">0</span> <span>unidades en este puñado</span></div>
     <div class="det" id="calcDet"></div>
+    <div class="error">
+      <div><span>Desfase</span><b id="calcDesf"></b></div>
+      <div><span>Margen de error</span><b id="calcMar"></b></div>
+    </div>
+    <div id="calcVer"></div>
     <div class="av" id="calcAv" hidden></div>
+    <label class="field"><span>¿Lo contaste a mano? Escribe cuántas para validar (opcional)</span><input type="text" id="mano" class="num" inputmode="numeric" autocomplete="off"></label>
+    <div class="mano-res" id="manoRes"></div>
     <div class="row">
       <button class="send" id="sumarBtn">Sumar</button>
       <button id="descBtn">Descartar</button>
@@ -135,6 +149,10 @@ input[type=text].num{font-family:var(--f-num);text-align:right}
     <div class="side">
       <span>unidades en total</span>
       <span>Puñados: <b id="nTandas">0</b></span>
+      <span>Desfase acumulado: <b id="desfAc">0</b></span>
+      <span>Margen del total: <b id="marTot">±0</b></span>
+      <span id="valid" hidden>Validación: <b id="validTxt"></b></span>
+      <span id="deriva" class="deriva" hidden>Todos los puñados se corren para el mismo lado: vuelve a pesar las 10 unidades (paso 1).</span>
     </div>
   </section>
   <div class="lista" id="lista"></div>
@@ -204,11 +222,18 @@ const resol = () => Number($("res").value) || 1;
 /* ---------- peso de una unidad (por referencia) ---------- */
 // guardado por referencia: u = gramos por unidad, s = cuánto varía una unidad (desviación), dif = diferencia entre los 2 grupos
 function calDe(ref){ return ls.get("cp-unidad", {})[ref] || null; }
-// cuántas unidades caben en un puñado sin que la variación acumulada ni la pesa confundan una unidad
+// error del peso por unidad que deja la calibración (2 grupos de 10 = 20 unidades + 2 lecturas de la pesa), en g²
+const varU = c => (20*c.s*c.s + resol()**2/6)/400;
+// incertidumbre (1 desviación), EN UNIDADES, de un puñado de n:
+//   variación de cada unidad (crece con √n) + lectura de la pesa (caja y puñado) + error del peso por unidad (crece con n)
+const sdN = (c, n) => Math.sqrt(n*c.s*c.s + resol()**2/6 + n*n*varU(c))/c.u;
+// puñado máximo: el n más grande con incertidumbre ≤ 0,2 unidades (así el margen al 95 % queda por debajo de media unidad)
 function maxPunado(c){
-  const r = resol(), lim = (0.2*c.u)**2 - r*r/6;
-  return lim <= 0 ? 0 : Math.floor(Math.min(500, lim/(c.s*c.s)));
+  const a = varU(c), b = c.s*c.s, k = resol()**2/6 - (0.2*c.u)**2;
+  if(k >= 0) return 0;
+  return Math.floor(Math.min(500, (-b + Math.sqrt(b*b - 4*a*k))/(2*a)));
 }
+const signo = (v, d) => Math.abs(v) < 0.5*10**-d ? fmt(0, d) : (v < 0 ? "−" : "+") + fmt(Math.abs(v), d);
 function pintarCal(){
   const ref = up($("referencia").value), c = ref ? calDe(ref) : null;
   $("calRef").textContent = ref ? "· " + ref : "";
@@ -250,21 +275,36 @@ function calcular(){
   const neto = g - t;
   if(neto < c.u*0.5){ msg(neto < 0 ? "Pesa menos que la caja vacía: revisa el número o el peso de la caja." : "Eso es menos de una unidad: ¿está vacía la caja?", true); return; }
   const x = neto/c.u, n = Math.round(x), resto = Math.abs(x - n);
-  // incertidumbre en unidades: variación de cada unidad acumulada + lectura de la pesa
-  const sd = Math.sqrt(n*c.s*c.s + resol()*resol()/6)/c.u;
+  const sd = sdN(c, n), margen = 2*sd, desf = x - n;   // margen al 95 %; desfase = lo que sobra o falta para el número redondo
   const av = [];
   if(resto > 0.3) av.push(`No cuadra: da ${fmt(x, 2)} unidades, no un número redondo. Revisa que no haya otra cosa en la caja (etiqueta, bolsa, otra referencia) y vuelve a pesar.`);
   else if(sd > 0.2) av.push(`Puñado muy grande para contar seguro por peso: divídelo en dos (máximo ${maxPunado(c)} unidades por puñado).`);
   if(c.dudosa) av.push("Esta referencia varía de peso entre unidades: revisa con cuidado.");
-  P.actual = { n, g, neto, x, dudoso: av.length > 0 };
+  P.actual = { n, g, neto, x, desf, margen, dudoso: av.length > 0 };
   $("calc").hidden = false; $("calc").classList.toggle("mal", av.length > 0);
   $("calcN").textContent = n;
   $("calcDet").textContent = `${fmt(g, 1)} g − ${fmt(t, 1)} g de caja = ${fmt(neto, 1)} g ÷ ${fmt(c.u, 2)} g = ${fmt(x, 2)}`;
+  $("calcDesf").textContent = `${signo(desf, 2)} u (${signo(desf/n*100, 1)} %)`;
+  $("calcMar").textContent = `±${fmt(margen, 2)} u (±${fmt(margen/n*100, 1)} %)`;
+  $("calcVer").textContent = av.length ? "Sin validar: revisa el aviso"
+    : margen < 0.5 ? `Exacto: el margen es menor que media unidad, el ${n} es seguro` : "Margen alto: divide el puñado";
+  $("calcVer").className = av.length || margen >= 0.5 ? "mal" : "bien";
+  $("mano").value = ""; $("manoRes").textContent = "";
   $("calcAv").textContent = av.join(" "); $("calcAv").hidden = !av.length;
   $("sumarBtn").textContent = av.length ? `Sumar ${n} de todas formas` : `Sumar ${n}`;
   $("calc").scrollIntoView({ block:"nearest", behavior:"smooth" });
 }
 $("contarBtn").onclick = calcular;
+// validación: comparar el puñado contra un conteo a mano
+$("mano").addEventListener("input", () => {
+  const a = P.actual, m = num($("mano").value), el = $("manoRes");
+  if(!a || !(m > 0)){ el.textContent = ""; el.className = "mano-res"; if(a) a.mano = undefined; return; }
+  const d = a.n - m; a.mano = m;
+  el.className = "mano-res " + (d === 0 ? "bien" : "mal");
+  el.textContent = d === 0 ? `Coincide: peso ${a.n} = mano ${m}. Desfase 0 u (0 %).`
+    : `Desfase: peso ${a.n} vs mano ${m} → ${signo(d, 0)} u (${signo(d/m*100, 1)} %). ` +
+      (Math.abs(d) === 1 ? "Vuelve a contar a mano; si se repite, vuelve a pesar las 10 (paso 1)." : "Hay algo más en la caja o el peso por unidad está mal: repite el paso 1.");
+});
 $("gramos").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); calcular(); } });
 $("sumarBtn").onclick = () => {
   const a = P.actual; if(!a) return;
@@ -277,6 +317,15 @@ $("descBtn").onclick = () => { P.actual = null; $("calc").hidden = true; $("gram
 $("deshacerBtn").onclick = () => { const t = P.tandas.pop(); if(!t) return; P.total -= t.n; render(); msg(`Quité el puñado de ${t.n}.`); };
 function render(){
   $("total").textContent = P.total; $("nTandas").textContent = P.tandas.length; $("deshacerBtn").disabled = !P.tandas.length;
+  // desfase acumulado: si todos los puñados se corren para el mismo lado, el peso por unidad quedó mal
+  const dAc = P.tandas.reduce((s, t) => s + (t.desf || 0), 0), nDud = P.tandas.filter(t => t.dudoso).length;
+  $("desfAc").textContent = P.total ? `${signo(dAc, 2)} u (${signo(dAc/P.total*100, 2)} %)` : "0";
+  $("marTot").textContent = !P.total ? "±0" : nDud ? `±${nDud} u (±${fmt(nDud/P.total*100, 1)} %) · ${nDud} puñado${nDud>1?"s":""} sin cuadrar` : "±0 u: todos los puñados cuadraron";
+  const vs = P.tandas.filter(t => t.mano > 0);
+  $("valid").hidden = !vs.length;
+  if(vs.length){ const dif = vs.reduce((s, t) => s + (t.n - t.mano), 0), base = vs.reduce((s, t) => s + t.mano, 0);
+    $("validTxt").textContent = `${vs.length} puñado${vs.length>1?"s":""} validado${vs.length>1?"s":""} a mano: ${signo(dif,0)} u (${signo(dif/base*100,1)} %)`; }
+  $("deriva").hidden = !(P.total && Math.abs(dAc) > 0.5 && P.tandas.length >= 3 && P.tandas.every(t => Math.sign(t.desf||0) === Math.sign(dAc)));
   const l = $("lista"); l.textContent = "";
   P.tandas.forEach((t,i) => { const s = document.createElement("span"); s.innerHTML = `${i+1}: <b>${t.n}</b> (${esc(fmt(t.g,0))} g)${t.dudoso ? " ⚠" : ""}`; l.append(s); });
 }
@@ -302,7 +351,7 @@ $("sendBtn").onclick = async () => {
   const reg = { id:nuevoId(), t:Date.now(), persona, referencia:ref, cantidad:P.total, otros:0,
                 ajustes:P.tandas.filter(t => t.dudoso).length,                       // puñados sumados aunque "no cuadraban"
                 modo:`peso ${c ? fmt(c.u,2)+" g/u" : ""} caja ${fmt(tara(),0)} g`, conFoto:false,
-                tandas:P.tandas.map(t => t.n), enviado:false };
+                tandas:P.tandas.map(t => t.mano > 0 ? `${t.n} (mano ${t.mano})` : t.n), enviado:false };
   const h = hist(); h.unshift(reg); setHist(h);
   remember("ci-refs", ref); ls.set("ci-persona", persona);
   $("sendBtn").disabled = true;
