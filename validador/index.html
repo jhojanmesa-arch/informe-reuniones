@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Validador rótulo y guía</title>
+<style>
+:root{--fondo:#11161c;--panel:#1b232c;--linea:#33404d;--texto:#f3f6f8;--suave:#a9b7c4;--ok:#0f7a43;--mal:#b3261e;--duda:#8a5a00;--accion:#2f6fed}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+main{max-width:720px;margin:0 auto;padding:12px 16px 32px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+h1{font-size:18px;margin:0}
+button{font:inherit;font-weight:600;color:var(--texto);background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:12px 16px;min-height:48px;cursor:pointer}
+button.pri{background:var(--accion);border-color:var(--accion);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #8db4ff;outline-offset:2px}
+button:disabled{opacity:.5}
+.fila{display:flex;gap:10px;flex-wrap:wrap}.fila>button{flex:1 1 140px}
+#visor{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;margin-bottom:12px}
+#visor video{width:100%;height:100%;object-fit:contain;display:block}
+#guiaTxt{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.72);padding:10px 14px;font-weight:600;text-align:center}
+#res{border-radius:14px;padding:18px;margin-bottom:12px;color:#fff}
+#res.ok{background:var(--ok)}#res.mal{background:var(--mal)}#res.duda{background:var(--duda)}
+#res h2{font-size:34px;line-height:1.1;margin:0 0 6px}
+#res p{margin:0 0 8px}
+#campos{background:var(--panel);border-radius:14px;padding:4px 14px;margin-bottom:12px}
+.campo{padding:12px 0;border-bottom:1px solid var(--linea)}.campo:last-child{border:0}
+.campo b{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}
+.par{display:grid;grid-template-columns:62px 1fr;gap:2px 8px;font-size:15px;overflow-wrap:anywhere}.par span:nth-child(odd){color:var(--suave)}
+.et{font-size:13px;border-radius:6px;padding:2px 8px;color:#fff;white-space:nowrap}.et.ok{background:var(--ok)}.et.mal{background:var(--mal)}.et.duda{background:var(--duda)}
+.recorte{width:100%;border-radius:8px;margin-top:8px;display:block;background:#fff}
+label{display:block;color:var(--suave);font-size:14px;margin-bottom:4px}
+input[type=text]{width:100%;font:inherit;color:var(--texto);background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:12px}
+#hist table{width:100%;border-collapse:collapse;font-size:14px}#hist td,#hist th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--linea);vertical-align:top}
+.nota{color:var(--suave);font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Validador rótulo y guía</h1><button id="bHist">Historial</button></header>
+
+<section id="vInicio">
+  <p>Enfoca el rótulo de ANI-K y la guía de Coordinadora de la misma caja, juntos en la imagen. El sistema compara y avisa solo.</p>
+  <p><label for="quien">¿Quién revisa?</label><input type="text" id="quien" autocomplete="off" placeholder="Nombre"></p>
+  <div class="fila"><button class="pri" id="bCam">Abrir cámara</button><button id="bFoto">Tomar una foto</button></div>
+  <p class="nota" id="motor" role="status">Cargando el lector…</p>
+  <p class="nota">Las fotos se leen en este equipo y no se envían ni se guardan. Solo sirve para guías de Coordinadora.</p>
+</section>
+
+<section id="vCam" hidden>
+  <div id="visor"><video id="video" playsinline muted autoplay></video><div id="guiaTxt" role="status"></div></div>
+  <div class="fila"><button id="bFoto2">Tomar una foto</button><button id="bCerrar">Cerrar cámara</button></div>
+</section>
+
+<section id="vRes" hidden>
+  <div id="res" role="alert"><h2 id="rT"></h2><p id="rP"></p></div>
+  <div id="campos"></div>
+  <div class="fila" id="acc"></div>
+</section>
+
+<section id="hist" hidden>
+  <p id="hSum"></p>
+  <div class="fila" style="margin-bottom:12px"><button id="bCopiar">Copiar para Excel</button><button id="bVolver">Volver</button></div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Hora</th><th>Pedido</th><th>Guía</th><th>Resultado</th></tr></thead><tbody id="hT"></tbody></table></div>
+</section>
+<input type="file" id="archivo" accept="image/*" capture="environment" hidden>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.0/dist/iife/reader/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+"use strict";
+/* ============ TEXTO ============ */
+const norm = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+const alfa = s => norm(s).replace(/[^A-Z0-9]/g,"");
+const digitos = s => String(s||"").replace(/\D/g,"");
+function lev(a,b){ let p=[...Array(b.length+1).keys()]; for(let i=1;i<=a.length;i++){ const q=[i]; for(let j=1;j<=b.length;j++) q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=q; } return p[b.length]; }
+const tokens = s => norm(s).split(/[^A-Z0-9]+/).filter(t=>t.length>1);
+/** Qué parte de las palabras de a aparece en b (0 a 1), tolerando letras mal leídas. */
+function parecido(a,b){ const A=tokens(a),B=tokens(b); if(!A.length||!B.length) return 0; let t=0,s=0; const pa=alfa(a); if(pa.length>5&&alfa(b).includes(pa)) return 1;
+  for(const x of A){ t+=x.length; if(B.some(y=>lev(x,y)<=Math.floor(Math.max(x.length,y.length)*.25))) s+=x.length; } return s/t; }
+/** Celular sin el 57 del país. */
+const cel = s => { const d=digitos(s); return d.length===12&&d.startsWith("57") ? d.slice(2) : d; };
+
+/* ============ CÓDIGOS ============ */
+function deGuia(t){ const m=/(\d{11})(\d{3})$/.exec(t); return m ? {guia:m[1],unidad:+m[2]} : null; }
+function dePedido(t){ let m=/declaraciones-publicas\/[^/]+\/([^/?#]+)/i.exec(t); if(m) return decodeURIComponent(m[1]).toUpperCase();
+  m=/^\s*#?\s*([A-Z]{0,5}[- ]?\d{2,6}(?:\s*[-\/,]\s*[A-Z]{0,5}\d{2,6})*)\s*$/i.exec(t); return m ? m[1].replace(/\s/g,"").toUpperCase() : null; }
+function clasificar(cods){
+  const g=[],r=[];
+  for(const z of cods){ if(!z.text||z.error) continue;
+    if(z.format==="QRCode" && /^\d{25,}$/.test(z.text)){ const d=deGuia(z.text); if(d) g.push({...d,pos:z.position}); }
+    else if(/^\d{15}$/.test(z.text)){ const d=deGuia(z.text); if(d) g.push({...d,pos:null}); }
+    else { const p=dePedido(z.text); if(p) r.push({pedido:p,pos:z.format==="QRCode"?z.position:null}); } }
+  const guias=new Set(g.map(x=>x.guia+"."+x.unidad)), peds=new Set(r.map(x=>x.pedido));
+  return {g:g.find(x=>x.pos),r:r.find(x=>x.pos)||r[0],hayG:g.length>0,nG:guias.size,nR:peds.size};
+}
+async function leerCodigos(c){ return ZXingWASM.readBarcodes(c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,c.width,c.height),{tryHarder:true,tryRotate:true,maxNumberOfSymbols:12}); }
+
+/* ============ IMAGEN ============ */
+/** Recorta y endereza usando el QR como regla: las medidas van en "lados de QR" desde su esquina. */
+function recorte(c,p,x0,y0,x1,y1,px){
+  const ex=[(p.topRight.x-p.topLeft.x+p.bottomRight.x-p.bottomLeft.x)/2,(p.topRight.y-p.topLeft.y+p.bottomRight.y-p.bottomLeft.y)/2],
+        ey=[(p.bottomLeft.x-p.topLeft.x+p.bottomRight.x-p.topRight.x)/2,(p.bottomLeft.y-p.topLeft.y+p.bottomRight.y-p.topRight.y)/2];
+  const o=document.createElement("canvas"); o.width=Math.round((x1-x0)*px); o.height=Math.round((y1-y0)*px);
+  const g=o.getContext("2d",{willReadFrequently:true});
+  const m=new DOMMatrix([ex[0]/px,ex[1]/px,ey[0]/px,ey[1]/px,p.topLeft.x+ex[0]*x0+ey[0]*y0,p.topLeft.y+ex[1]*x0+ey[1]*y0]).inverse();
+  g.fillStyle="#fff"; g.fillRect(0,0,o.width,o.height); g.imageSmoothingQuality="high"; g.setTransform(m); g.drawImage(c,0,0); g.setTransform(1,0,0,1,0,0);
+  return o;
+}
+/** Mapa de tinta (1 = oscuro) contra el promedio de la zona: aguanta sombras. */
+function tinta(c,k){ const w=c.width,h=c.height,d=c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h).data;
+  const L=new Float32Array(w*h),S=new Float64Array((w+1)*(h+1)),R=24,b=new Uint8Array(w*h),N=new Uint8Array(w*h);
+  for(let y=0,i=0;y<h;y++){ let f=0; for(let x=0;x<w;x++,i++){ L[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2]; f+=L[i]; S[(y+1)*(w+1)+x+1]=S[y*(w+1)+x+1]+f; } }
+  for(let y=0,i=0;y<h;y++){ const a=Math.max(0,y-R),z=Math.min(h,y+R+1); for(let x=0;x<w;x++,i++){ const l=Math.max(0,x-R),r=Math.min(w,x+R+1);
+    const m=(S[z*(w+1)+r]-S[a*(w+1)+r]-S[z*(w+1)+l]+S[a*(w+1)+l])/((z-a)*(r-l)); const v=L[i]/m; b[i]=v<k?1:0; N[i]=Math.max(0,Math.min(255,(v-.5)/.42*255)); } }
+  b.gris=N; return b; }
+/** Quita sombras: fondo blanco y letra oscura. */
+function limpia(c){ const n=tinta(c,.8).gris,g=c.getContext("2d",{willReadFrequently:true}),im=g.getImageData(0,0,c.width,c.height); for(let i=0;i<n.length;i++) im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=n[i]; g.putImageData(im,0,0); return c; }
+/** Rayas impresas de la guía: rectas casi horizontales con tinta en casi todo el ancho. */
+function rayas(b,w,h,xa,xb){ const c=[];
+  for(let q=-24;q<=24;q++){ const m=q/300; for(let y0=4;y0<h-4;y0+=2){ let n=0,t=0;
+    for(let x=xa;x<xb;x+=6){ const y=Math.round(y0+m*(x-xa)); if(y<2||y>=h-2) continue; t++; if(b[y*w+x]||b[(y-1)*w+x]||b[(y+1)*w+x]) n++; }
+    if(t>.9*(xb-xa)/6 && n/t>.8) c.push({y0,m,s:n/t}); } }
+  c.sort((a,z)=>z.s-a.s); const o=[]; for(const r of c) if(!o.some(z=>Math.abs((z.y0+z.m*(xb-xa)/2)-(r.y0+r.m*(xb-xa)/2))<30)) o.push(r);
+  return o.sort((a,z)=>a.y0-z.y0); }
+/** Franja entre dos rayas, enderezada y con las rayas borradas. */
+function franja(c,b,xa,xb,r1,r2,f0,f1,limpiar){ const w=c.width,h=c.height,W=xb-xa,H=Math.round(r2.y0-r1.y0),a=Math.round(H*f0),z=Math.round(H*f1)+6;
+  const o=document.createElement("canvas"); o.width=W+40; o.height=z-a+40; const g=o.getContext("2d",{willReadFrequently:true}); g.fillStyle="#fff"; g.fillRect(0,0,o.width,o.height);
+  const im=g.getImageData(0,0,o.width,o.height), D=im.data;
+  for(let x=0;x<W;x++){ const ya=r1.y0+r1.m*x, yb=r2.y0+r2.m*x, borra=new Set();
+    if(limpiar) for(const yr of [ya,yb]){ // si el trazo vertical en la raya es delgado, es raya y no letra
+      let t=-1; for(let k=0;k<=5&&t<0;k++) for(const s of [-k,k]){ const y=Math.round(yr)+s; if(y>=0&&y<h&&b[y*w+x+xa]){ t=y; break; } }
+      if(t<0) continue; let u=t,v=t; while(u>0&&b[(u-1)*w+x+xa]) u--; while(v<h-1&&b[(v+1)*w+x+xa]) v++;
+      if(v-u<=11) for(let y=u-2;y<=v+2;y++) borra.add(y); else for(let y=Math.round(yr)-1;y<=v+2;y++) borra.add(y); }
+    for(let y=a;y<z;y++){ const ys=Math.round(ya+y*(yb-ya)/H); if(ys<0||ys>=h||borra.has(ys)) continue; const j=((y-a+20)*o.width+x+20)*4; D[j]=D[j+1]=D[j+2]=b.gris[ys*w+x+xa]; } }
+  g.putImageData(im,0,0); return o; }
+
+/* ============ LECTURA DE TEXTO ============ */
+let _w; const trabajador=()=>_w=_w||Tesseract.createWorker("spa");
+let _w2; const trabajador2=()=>_w2=_w2||Tesseract.createWorker("eng");
+const achica=(c,e)=>{ const o=document.createElement("canvas"); o.width=Math.round(c.width*e); o.height=Math.round(c.height*e); const g=o.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(c,0,0,o.width,o.height); return o; };
+async function ocr(c,psm,otro){ const w=await (otro?trabajador2():trabajador()); await w.setParameters({tessedit_pageseg_mode:String(psm)}); return (await w.recognize(c)).data.text; }
+
+/** Pedido escrito en "Ref:". Se ancla al número de guía, que ya se conoce por el código. */
+function refDe(txt){ const l=norm(txt).split("\n").find(x=>/R[EF0-9]{1,2}[F:;.]/.test(x)||/5\d{9,}/.test(digitos(x))); if(!l) return null;
+  const s=l.replace(/^.*?R[EF]{1,2}\w?\s*[:;.,]\s*/,"").trim(); const m=/^([A-Z]{0,5}\s?\d{2,6}(?:\s?[-\/,]\s?[A-Z]{0,5}\d{2,6})*)(?=\s|$)/.exec(s); return m?m[1].replace(/\s/g,""):null; }
+
+async function leerGuia(c,g,pedido){
+  const px=330,s=recorte(c,g.pos,-1.1,-2.1,4.6,.1,px),b=tinta(s,.8),xa=Math.round(.45*px),xb=Math.round(3.9*px),rr=rayas(b,s.width,s.height,xa,xb);
+  const o={refs:[],cot:null,para:"",dir:"",ciudad:"",tel:"",texto:"",img:null};
+  // La franja de Observaciones/Ref y la del destinatario son vecinas, de alto parecido, justo encima del QR
+  const x0=Math.round(.2*px), a0=r=>({y0:r.y0-r.m*(xa-x0),m:r.m}), alto=(i)=>rr[i+1].y0-rr[i].y0;
+  let k=-1; for(let i=rr.length-2;i>=1;i--) if(alto(i)>.38*px&&alto(i)<.85*px&&alto(i-1)>.3*px&&alto(i-1)<.85*px){ k=i; break; }
+  if(k<0) return o;
+  const R1=a0(rr[k-1]),R2=a0(rr[k]),R3=a0(rr[k+1]),fin=Math.round(4.0*px);
+  o.img=franja(s,b,x0,Math.round(2.4*px),R2,R3,.6,1,false);
+  for(const [f0,l] of [[.62,true],[.66,true],[.62,false]]){ const r=refDe(await ocr(franja(s,b,x0,Math.round(2.4*px),R2,R3,f0,1,l),7)); if(r) o.refs.push(r); }
+  for(const [e,l] of [[.4,false],[.75,true],[1,false]]){ const r=refDe(await ocr(achica(franja(s,b,x0,Math.round(2.4*px),R2,R3,.62,1,l),e),7,true)); if(r) o.refs.push(r); }
+  try{ await fuentes(); const cv=franja(s,b,x0,Math.round(2.4*px),R2,R3,.62,1,false); o.cot=cotejarRef(cv,g.guia+"."+g.unidad,pedido,cv.height-29); }catch(e){}
+  const t=await ocr(franja(s,b,x0,fin,R1,R2,.02,1,true),6); o.texto=t;
+  const ls=t.split("\n").map(x=>x.trim()).filter(Boolean), iP=ls.findIndex(x=>/P[AR4]{1,2}[RA]?A?\s*[:;.]/i.test(x)), iC=ls.findIndex((x,i)=>i>iP&&/\([A-ZÑ.\s]{2,6}[)\]}J1]?\s*T?E?L?/i.test(x)&&/T.{0,2}L|FECHA/i.test(x));
+  if(iP>=0) o.para=ls[iP].replace(/^.*?[:;.]\s*/,"");
+  const leerC=x=>{ x=norm(x); const m=/^\W*(.*?)\s*[(\[{|]/.exec(x)||/^\W*(.*?)\s+\S{0,6}\s*T.{0,1}L\b/.exec(x); if(m&&!o.ciudad) o.ciudad=m[1].replace(/[^A-Z\s]/g,"").trim();
+    // un teléfono corto solo se cree si el renglón sigue con Z.POSTAL o Fecha; si no, es una lectura a medias
+    const q=/T.{0,1}L[.:]?\s*(\d[\d ]*?)\s*(Z|F|$)/.exec(x); if(q&&!o.tel){ const d=digitos(q[1]); if(d.length>=10||(q[2]&&d.length<7)) o.tel=d; } };
+  if(iC>=0){ leerC(ls[iC]); o.dir=ls.slice(iP+1,iC).join(" "); } else if(iP>=0) o.dir=ls.slice(iP+1,-1).join(" ");
+  for(const [f0,l] of [[.7,true],[.7,false],[.66,true]]) if(!o.ciudad||!o.tel){ const u=await ocr(franja(s,b,x0,fin,R1,R2,f0,1,l),7); o.texto+="|"+u; leerC(u); }
+  return o;
+}
+
+async function leerRotulo(c,r){
+  const o={nombre:"",tel:"",dir:"",ciudad:"",pago:"",texto:""}; if(!r.pos) return o;
+  const t=await ocr(recorte(c,r.pos,-3.9,-5.6,1.25,1.1,220),6); o.texto=t; const n=norm(t);
+  o.pago=/CONTRA\s?ENTREGA/.test(n)?"CONTRAENTREGA":/CONTADO/.test(n)?"CONTADO":"";
+  const ls=t.split("\n").map(x=>x.replace(/^[^\p{L}\d]*(?:.{1,2}\s+(?=\p{L}{2}))?/u,"").trim()).filter(x=>x.length>2);
+  let iT=-1; ls.forEach((x,i)=>{ if(/\bT[eo]?[l1I][:;.]?\s*\d[\d\s]{5,}/i.test(x)) iT=i; });
+  const iTr=ls.findIndex(x=>parecido("TRANSPORTADORA",x)>.9);
+  let iD=ls.findIndex(x=>/DEST.?N|ESTINAT/.test(norm(x)));
+  if(iT>=0){ o.tel=digitos(/T[eo]?[l1I][:;.]?\s*(\d[\d\s]{5,})/i.exec(ls[iT])[1]);
+    const iDoc=ls.findIndex((x,i)=>i>iD&&i<iT&&/^(D[o0a]c|CC|NIT)\b/i.test(x)); if(iD<0) iD=(iDoc>0?iDoc:iT)-2;
+    o.nombre=ls.slice(iD+1,iDoc>0?iDoc:iT).filter(x=>!/DESTINATARIO/.test(norm(x))).join(" ");
+    const f=iTr>iT?iTr:Math.min(ls.length,iT+5); o.ciudad=ls[f-1]||""; o.dir=ls.slice(iT+1,f-1).join(" "); if(iTr<0) o.ciudad=ls.slice(iT+1,f).join(" "); }
+  return o;
+}
+
+/* ============ COTEJO CIFRA POR CIFRA ============
+   La guía imprime con letra tipo Arial. El número de guía se conoce exacto por el código de barras y está
+   en la misma línea que el pedido: con él se calcula tamaño, posición y borrosidad de la letra en ESA foto,
+   y después se mira a qué cifra se parece más cada casilla del pedido. */
+const FU="https://cdn.jsdelivr.net/npm/@fontsource/arimo@5.0.5/files/arimo-latin-";
+let _fu; const fuentes=()=>_fu=_fu||Promise.all([[400],[700]].map(async([p])=>{ const f=new FontFace("Cotejo",`url(${FU}${p}-normal.woff2)`,{weight:String(p)}); document.fonts.add(await f.load()); }));
+const _lz=document.createElement("canvas"), _lx=_lz.getContext("2d",{willReadFrequently:true});
+function suaviza(a,w,h,r){ if(r<=0) return a; let s=a; for(let v=0;v<2;v++){ const t=new Float32Array(w*h),o=new Float32Array(w*h),n=2*r+1;
+  for(let y=0;y<h;y++){ let q=0; for(let x=-r;x<w;x++){ if(x+r<w) q+=s[y*w+x+r]; if(x-r-1>=0) q-=s[y*w+x-r-1]; if(x>=0) t[y*w+x]=q/n; } }
+  for(let x=0;x<w;x++){ let q=0; for(let y=-r;y<h;y++){ if(y+r<h) q+=t[(y+r)*w+x]; if(y-r-1>=0) q-=t[(y-r-1)*w+x]; if(y>=0) o[y*w+x]=q/n; } } s=o; } return s; }
+/** Dibuja un texto con la letra de la guía. sx = ancho relativo. Devuelve tinta 0..1; M px de margen. */
+function plantilla(t,em,sx,peso,r){ const M=8,F=`${peso} ${em}px Cotejo`; _lx.font=F; const an=_lx.measureText(t).width*sx,w=Math.ceil(an)+2*M,h=Math.ceil(em*.74)+2*M;
+  _lz.width=w; _lz.height=h; _lx.fillStyle="#fff"; _lx.fillRect(0,0,w,h); _lx.fillStyle="#000"; _lx.font=F; _lx.setTransform(sx,0,0,1,M,h-M); _lx.fillText(t,0,0); _lx.setTransform(1,0,0,1,0,0);
+  const d=_lx.getImageData(0,0,w,h).data,a=new Float32Array(w*h); for(let i=0;i<a.length;i++) a[i]=1-d[i*4]/255; return {a:suaviza(a,w,h,r),w,h,M,an}; }
+/** Correlación de la plantilla puesta en (x,y) contra la imagen I; solo filas por encima de lim (la raya). */
+function corr(I,p,x,y,lim,paso,ca,cb){ let n=0,a=0,b=0,aa=0,bb=0,ab=0; ca=ca||0; cb=cb||p.w; for(let j=0;j<p.h;j+=paso){ const Y=y+j; if(Y<0||Y>=lim) continue; for(let i=ca;i<cb;i+=paso){ const X=x+i; if(X<0||X>=I.w) continue; const u=p.a[j*p.w+i],v=I.a[Y*I.w+X]; n++; a+=u;b+=v;aa+=u*u;bb+=v*v;ab+=u*v; } }
+  if(n<20) return -1; const q=(aa-a*a/n)*(bb-b*b/n); return q>0?(ab-a*b/n)/Math.sqrt(q):-1; }
+/** Ganancia y fondo de la tinta en esta foto, medidos sobre el número de guía ya ubicado. */
+function gananciaDe(I,t,m,lim){ const p=plantilla(t,m.em,m.sx,400,m.r); let n=0,a=0,b=0,aa=0,ab=0; for(let j=0;j<p.h;j++){ const Y=m.y+j; if(Y<0||Y>=lim) continue; for(let i=0;i<p.w;i++){ const X=m.x+i; if(X<0||X>=I.w) continue; const u=p.a[j*p.w+i],v=I.a[Y*I.w+X]; n++;a+=u;b+=v;aa+=u*u;ab+=u*v; } } const k=(ab-a*b/n)/(aa-a*a/n); return {k,f:(b-k*a)/n}; }
+/** Diferencia media (0 = idéntico) entre la cifra dibujada y la impresa. */
+function error(I,p,x,y,lim,G,ca,cb){ let n=0,e=0; for(let j=2;j<p.h;j++){ const Y=y+j; if(Y<0||Y>=lim) continue; for(let i=ca;i<cb;i++){ const X=x+i; if(X<0||X>=I.w) continue; const d=I.a[Y*I.w+X]-G.k*p.a[j*p.w+i]-G.f; n++; e+=d*d; } } return n?e/n/(G.k*G.k):9; }
+/** Busca un texto conocido dentro de la franja. */
+function ubicar(I,t,peso,lim,xa,xb,ems,fijo){ let m={s:-1};
+  const prueba=(em,sx,r,x0,x1,y0,y1,dx,paso)=>{ const p=plantilla(t,em,sx,peso,r); for(let y=y0;y<=y1;y+=dx) for(let x=x0;x<=x1;x+=dx){ const s=corr(I,p,x,y,lim,paso); if(s>m.s) m={s,em,sx,r,x,y,an:p.an,M:p.M}; } };
+  if(fijo){ prueba(fijo.em,fijo.sx,fijo.r,xa,xb,fijo.y-3,fijo.y+3,1,2); return m; }
+  for(const em of ems) prueba(em,1,2,xa,xb,Math.round(lim-em*.74-24),lim-Math.round(em*.74)+2,3,3);
+  for(let v=0;v<2;v++){ const c={...m}; for(const e of [-1.5,-.7,0,.7,1.5]) for(const sx of [-.03,0,.03]) prueba(c.em+e,c.sx+sx,c.r,c.x-4,c.x+4,c.y-3,c.y+3,v?1:2,2); }
+  const c={...m}; for(const r of [0,1,3,4,5]) prueba(c.em,c.sx,r,c.x-1,c.x+1,c.y-1,c.y+1,1,1);
+  return m; }
+function cotejarRef(cv,guia,pedido,lim){
+  const g=cv.getContext("2d",{willReadFrequently:true}).getImageData(0,0,cv.width,cv.height).data,I={w:cv.width,h:cv.height,a:new Float32Array(cv.width*cv.height)}; for(let i=0;i<I.a.length;i++) I.a[i]=1-g[i*4]/255;
+  const N=ubicar(I,guia,400,lim,Math.round(cv.width*.2),Math.round(cv.width*.62),[34,36,38,40,42,44,46]); if(N.s<.5) return {ok:null,N};
+  const R=ubicar(I,"Ref:",700,lim,0,Math.round(cv.width*.12),null,N); const ini=R.x+R.an, fin=N.x+N.M;
+  let mejor=null; const G=gananciaDe(I,guia,N,lim);
+  for(const v of new Set([pedido.toUpperCase(),pedido.toLowerCase()])){ const p=plantilla(v,N.em,N.sx,400,N.r); let b={s:-1};
+    for(let x=Math.round(ini-6);x<=ini+18;x++) for(let y=N.y-3;y<=N.y+3;y++){ // alinear con la mejor cifra de cada casilla sería circular: se alinea por tinta total del texto esperado
+      const s=corr(I,p,x,y,lim,2); if(s>b.s) b={s,x,y,v}; } if(!mejor||b.s>mejor.s) mejor=b; }
+  const {v}=mejor; _lx.font=`400 ${N.em}px Cotejo`; const casillas=[]; let sum=0;
+  // por casilla: a qué cifra se parece más, dejando mover 2 px
+  let leido=""; for(let i=0;i<v.length;i++){ const ch=v[i]; _lx.font=`400 ${N.em}px Cotejo`; const px=_lx.measureText(v.slice(0,i)).width*N.sx, cand=/\d/.test(ch)?"0123456789":ch, pts=[];
+    for(const d of cand){ const p=plantilla(d,N.em,N.sx,400,N.r); let s=9; for(let dx=-2;dx<=2;dx++) for(let dy=-1;dy<=1;dy++) s=Math.min(s,error(I,p,Math.round(mejor.x+px)+dx,mejor.y+dy,lim,G,p.M-2,p.w-p.M+2)); pts.push([d,-s]); }
+    pts.sort((a,b)=>b[1]-a[1]); const e=pts.find(q=>q[0]===ch); casillas.push({ch,mejor:pts[0][0],s:e[1],dif:+(e[1]-(pts[0][0]===ch?(pts[1]||[0,0])[1]:pts[0][1])).toFixed(3)}); leido+=pts[0][0]; sum+=e[1]; }
+  // no debe haber más cifras pegadas después del pedido
+  const xf=Math.round(mejor.x+8+_lx.measureText(v).width*N.sx); let ink=0,ni=0; for(let y=N.y+10;y<Math.min(lim,N.y+8+N.em*.7);y++) for(let x=xf+3;x<xf+N.em*.5;x++){ ink+=I.a[y*I.w+x]; ni++; }
+  return {N,R:R.s,s:mejor.s,leido,prom:sum/v.length,tras:ink/ni,casillas,hueco:Math.round(fin-xf)};
+}
+
+/* ============ COMPARACIÓN (reglas fijas) ============ */
+function mayoria(a){ const m={}; let b=null; for(const x of a){ m[x]=(m[x]||0)+1; if(!b||m[x]>m[b]) b=x; } return b?{v:b,n:m[b]}:null; }
+function comparar(r,g,pedido,guia){
+  const C=[], lim=x=>String(x).replace(/[£]/g,"#").replace(/^[\s|"'*]+/,""), pone=(campo,est,ro,gu,nota,img)=>C.push({campo,est,ro:lim(ro),gu:lim(gu),nota,img});
+  // 1. Pedido
+  const partes=x=>String(x).split(/[-\/,]/).map(alfa).filter(Boolean), P=partes(pedido), ok=g.refs.find(x=>partes(x).some(y=>P.includes(y))||alfa(x)===alfa(pedido)), my=mayoria(g.refs);
+  // Cotejo de cifras: "sí" si ninguna casilla se parece más a otra cifra; "no" si al menos dos son claramente otras
+  const cz=(g.cot&&g.cot.casillas||[]).filter(z=>/\d/.test(z.ch)), cotSi=cz.length>1&&g.cot.tras<.25&&cz.every(z=>z.dif>=-.008), cotNo=cz.filter(z=>z.dif<-.02).length>=2;
+  const telIgual=g.tel.length>=10&&cel(g.tel)===cel(r.tel), nomIgual=Math.max(parecido(g.para,r.nombre),parecido(r.nombre,g.para))>=.55, dirIgual=Math.max(parecido(g.dir,r.dir),parecido(r.dir,g.dir))>=.55, ciuIgual=parecido(g.ciudad,r.ciudad)>=.6;
+  // Las dos lecturas deben concordar: si el lector vio completo OTRO número, o el cotejo ve otra cifra, no hay verde
+  const forma=x=>digitos(x).length, distinto=g.refs.filter(x=>forma(x)===forma(pedido)&&digitos(x)!==digitos(pedido)).length, igual=g.refs.filter(x=>x===ok).length;
+  if(ok&&igual>distinto&&cz.every(z=>z.dif>=-.02)) pone("Pedido","ok",pedido,ok);
+  else if(!distinto&&cotSi&&(telIgual||(ciuIgual&&(nomIgual||dirIgual)))) pone("Pedido","duda",pedido,"parece el mismo","La letra salió borrosa. Confirma el Ref en la foto o acerca más el celular.",g.img);
+  else if(cotNo||(!cotSi&&my&&my.n>=2&&lev(alfa(my.v),alfa(pedido))>=2)) pone("Pedido","mal",pedido,my?my.v:"otro número","La guía parece de otro pedido. Compruébalo en la foto.",g.img);
+  else pone("Pedido","duda",pedido,my?my.v:"no se leyó bien","Compara el Ref de la foto con el pedido.",g.img);
+  // 2. Ciudad
+  if(!g.ciudad||!r.ciudad) pone("Ciudad","duda",r.ciudad||"no se leyó",g.ciudad||"no se leyó");
+  else { const s=parecido(g.ciudad,r.ciudad); pone("Ciudad",s>=.6?"ok":(s>0||parecido(g.ciudad,r.texto)>=.6)?"duda":"mal",r.ciudad,g.ciudad); }
+  // 3. Teléfono
+  const a=cel(r.tel),b=cel(g.tel), raro=a&&a.length!==10?`El del rótulo tiene ${a.length} dígitos; deberían ser 10.`:"";
+  if(!g.tel) pone("Teléfono","duda",r.tel||"no se leyó","no se leyó",raro);
+  else if(g.tel.length<7) pone("Teléfono","mal",r.tel||"no se leyó",g.tel,("La guía no tiene un teléfono válido: el mensajero no podría llamar al cliente. "+raro).trim());
+  else if(!r.tel) pone("Teléfono","duda","no se leyó",g.tel);
+  else { const d=lev(a,b); pone("Teléfono",d===0&&!raro?"ok":d<=2?"duda":"mal",r.tel,g.tel,d&&d<=2?"Cambian uno o dos números: compáralo a ojo.":raro); }
+  // 4 y 5. Nombre y dirección solo avisan: suelen venir abreviados
+  const sN=Math.max(parecido(g.para,r.nombre),parecido(r.nombre,g.para)); pone("Nombre",g.para&&r.nombre&&sN>=.55?"ok":"duda",r.nombre||"no se leyó",g.para||"no se leyó");
+  const sD=Math.max(parecido(g.dir,r.dir),parecido(r.dir,g.dir)); pone("Dirección",g.dir&&r.dir&&sD>=.55?"ok":"duda",r.dir||"no se leyó",g.dir||"no se leyó");
+  if(r.pago==="CONTRAENTREGA") pone("Forma de pago","duda","CONTRAENTREGA","no se puede leer","Mira que la guía también haya salido contraentrega.");
+  // 6. Guía ya usada con otro pedido
+  const otro=historial().find(h=>h.guia===guia&&alfa(h.pedido)!==alfa(pedido)&&h.fin!=="CORREGIR"); if(otro) pone("Guía repetida","duda",pedido,otro.pedido,"Esta guía ya pasó hoy o antes con otro pedido. Solo está bien si van juntos.");
+  const est=C.some(x=>x.est==="mal")?"mal":C.some(x=>x.est==="duda")?"duda":"ok";
+  return {est,campos:C};
+}
+/** Analiza una imagen. Exige rótulo y guía en la MISMA imagen para no mezclar cajas. */
+async function analizar(c,cods){
+  const k=clasificar(cods||await leerCodigos(c));
+  if(k.nG>1||k.nR>1) return {falta:"Se ven dos cajas. Enfoca solo una."};
+  if(!k.r&&!k.hayG) return {falta:"Enfoca el rótulo y la guía juntos."};
+  if(!k.r) return {falta:"Falta el rótulo: que se vea su código QR."};
+  if(!k.g) return {falta:"Falta la guía: que se vea su código QR."};
+  const g=await leerGuia(c,k.g,k.r.pedido), r=await leerRotulo(c,k.r), guia=k.g.guia+"."+k.g.unidad;
+  return {pedido:k.r.pedido,guia,r,g,...comparar(r,g,k.r.pedido,guia)};
+}
+/** Junta lecturas de varias imágenes de la misma caja: completa lo que faltó. */
+function juntar(a,b){ if(!a||a.pedido!==b.pedido||a.guia!==b.guia) return b; const peso={ok:2,mal:1,duda:0};
+  const campos=b.campos.map(x=>{ const y=a.campos.find(z=>z.campo===x.campo); return y&&peso[y.est]>peso[x.est]?y:x; });
+  return {...b,campos,est:campos.some(x=>x.est==="mal")?"mal":campos.some(x=>x.est==="duda")?"duda":"ok"}; }
+
+/* ============ HISTORIAL (solo pedido, guía y resultado; sin datos del cliente) ============ */
+let _mem=[]; function historial(){ try{ return JSON.parse(localStorage.getItem("vrg_hist")||"[]"); }catch(e){ return _mem; } }
+function anotar(x){ const h=historial(); h.unshift(x); _mem=h.slice(0,3000); try{ localStorage.setItem("vrg_hist",JSON.stringify(_mem)); }catch(e){} }
+const hoy=()=>{ const d=new Date(),p=n=>String(n).padStart(2,"0"); return {f:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`,h:`${p(d.getHours())}:${p(d.getMinutes())}`}; };
+
+/* ============ PANTALLA ============ */
+const $=i=>document.getElementById(i), ver=v=>["vInicio","vCam","vRes","hist"].forEach(i=>$(i).hidden=i!==v);
+let flujo=null,vivo=false,actual=null,ultima="",audio,espera;
+function pitar(est){ try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume();
+  (est==="ok"?[[1200,0,.18]]:est==="mal"?[[220,0,.3],[220,.4,.3],[220,.8,.3]]:[[600,0,.15],[600,.25,.15]]).forEach(([f,t,d])=>{ const o=audio.createOscillator(),g=audio.createGain(); o.type=est==="mal"?"square":"sine"; o.frequency.value=f; g.gain.value=.25; o.connect(g).connect(audio.destination); o.start(audio.currentTime+t); o.stop(audio.currentTime+t+d); }); navigator.vibrate&&navigator.vibrate(est==="ok"?80:[200,100,200]); }catch(e){} }
+const TIT={ok:"Coincide",mal:"No despachar",duda:"Revisar a ojo"}, ET={ok:"Coincide",mal:"No coincide",duda:"Revisar"};
+function boton(t,f,pri){ const b=document.createElement("button"); b.textContent=t; if(pri) b.className="pri"; b.onclick=f; return b; }
+function mostrar(x){
+  actual=x; ultima=x.pedido+"|"+x.guia; ver("vRes"); pitar(x.est); $("res").className=x.est; $("rT").textContent=TIT[x.est];
+  const lista=x.campos.filter(k=>k.est===(x.est==="mal"?"mal":"duda")).map(k=>k.campo.toLowerCase());
+  $("rP").textContent=`Pedido ${x.pedido}, guía ${x.guia}. `+(x.est==="ok"?"El rótulo y la guía son del mismo pedido.":(x.est==="mal"?"No coincide: ":"Falta confirmar: ")+lista.join(", ")+".");
+  $("campos").innerHTML=""; const ord={mal:0,duda:1,ok:2};
+  for(const k of [...x.campos].sort((a,b)=>ord[a.est]-ord[b.est])){ const d=document.createElement("div"); d.className="campo";
+    const b=document.createElement("b"),e=document.createElement("span"); b.append(k.campo); e.className="et "+k.est; e.textContent=ET[k.est]; b.append(e);
+    const p=document.createElement("div"); p.className="par"; for(const t of ["Rótulo",k.ro,"Guía",k.gu]){ const s=document.createElement("span"); s.textContent=t; p.append(s); }
+    d.append(b,p); if(k.nota){ const n=document.createElement("div"); n.className="nota"; n.textContent=k.nota; d.append(n); }
+    if(k.img){ k.img.className="recorte"; d.append(k.img); } $("campos").append(d); }
+  const A=$("acc"); A.innerHTML=""; clearTimeout(espera);
+  if(x.est==="ok"){ cerrar("OK",""); A.append(boton("Siguiente caja",seguir,true)); if(vivo) espera=setTimeout(seguir,2500); }
+  else { A.append(boton("Está mal, corregir",()=>{cerrar("CORREGIR","");seguir();},true));
+    if(x.est==="duda") A.append(boton("Lo revisé y está bien",()=>{cerrar("OK A OJO","");seguir();}));
+    else A.append(boton("Despachar de todos modos",motivos));
+    A.append(boton("Leer otra vez",()=>{ultima="";seguir();})); }
+}
+function motivos(){ const A=$("acc"); A.innerHTML=""; for(const m of ["Ya se corrigió a mano","Lo autorizó el líder","El sistema leyó mal"]) A.append(boton(m,()=>{cerrar("DESPACHADO CON ALERTA",m);seguir();})); }
+function cerrar(fin,motivo){ const x=actual,t=hoy(); anotar({f:t.f,h:t.h,pedido:x.pedido,guia:x.guia,est:x.est,fin,motivo,fallas:x.campos.filter(k=>k.est!=="ok").map(k=>k.campo+(k.est==="mal"?" (no coincide)":" (revisar)")).join(", "),quien:$("quien").value.trim()}); }
+function seguir(){ clearTimeout(espera); if(vivo){ ver("vCam"); ciclo(); } else ver("vInicio"); }
+
+async function abrir(){ try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume(); }catch(e){}
+  try{ flujo=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:3840},height:{ideal:2160}}}); }
+  catch(e){ $("motor").textContent="No se pudo abrir la cámara. Da el permiso en el navegador o usa Tomar una foto."; return; }
+  $("video").srcObject=flujo; await $("video").play().catch(()=>{}); vivo=true; ultima=""; ver("vCam"); ciclo(); }
+function apagar(){ vivo=false; clearTimeout(espera); if(flujo) flujo.getTracks().forEach(t=>t.stop()); flujo=null; ver("vInicio"); }
+let girando=false;
+async function ciclo(){ if(girando) return; girando=true; const v=$("video"),c=document.createElement("canvas"); let ac=null,n=0,igual=0;
+  $("guiaTxt").textContent="Enfoca el rótulo y la guía juntos.";
+  try{ while(vivo&&!$("vCam").hidden){ await new Promise(r=>setTimeout(r,120)); if(!v.videoWidth) continue;
+    c.width=v.videoWidth; c.height=v.videoHeight; c.getContext("2d",{willReadFrequently:true}).drawImage(v,0,0);
+    const cods=await leerCodigos(c),k=clasificar(cods);
+    if(k.r&&k.g&&k.nG===1&&k.nR===1){
+      if(k.r.pedido+"|"+k.g.guia+"."+k.g.unidad===ultima){ $("guiaTxt").textContent="Esta caja ya se revisó. Pasa la siguiente."; continue; }
+      $("guiaTxt").textContent=`Pedido ${k.r.pedido}: leyendo, no la muevas…`; const x=await analizar(c,cods); if(x.falta) continue;
+      const mismo=ac&&ac.pedido===x.pedido&&ac.guia===x.guia; ac=juntar(ac,x); n=mismo?n+1:1;
+      // Verde sale de una; una alerta espera más imágenes antes de detener la caja
+      if(!vivo||$("vCam").hidden) break;
+      if(ac.est==="ok"||(ac.est==="mal"&&n>=2)||n>=4){ mostrar(ac); break; }
+    } else $("guiaTxt").textContent=(await analizar(c,cods)).falta||"Enfoca el rótulo y la guía juntos."; } }
+  catch(e){ $("guiaTxt").textContent="Falló la lectura: "+e.message; }
+  finally{ girando=false; } }
+
+async function aCanvas(f){ const u=URL.createObjectURL(f),i=new Image(); i.src=u; await i.decode(); const e=Math.min(1,3200/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas"); c.width=i.naturalWidth*e; c.height=i.naturalHeight*e; c.getContext("2d",{willReadFrequently:true}).drawImage(i,0,0,c.width,c.height); URL.revokeObjectURL(u); return c; }
+async function foto(f){ if(!f) return; if(vivo) apagar(); ver("vInicio"); $("motor").textContent="Leyendo la foto…";
+  try{ const x=await analizar(await aCanvas(f)); if(x.falta){ $("motor").textContent=x.falta+" Toma la foto otra vez, de frente y sin brillo."; pitar("duda"); } else { $("motor").textContent="Listo para leer."; mostrar(x); } }
+  catch(e){ $("motor").textContent="No se pudo leer la foto: "+e.message; } }
+
+function pintarHist(){ const h=historial(),d=hoy().f,H=h.filter(x=>x.f===d); $("hSum").textContent=`Hoy: ${H.length} revisiones, ${H.filter(x=>x.est==="ok").length} coincidieron, ${H.filter(x=>x.fin==="CORREGIR").length} para corregir.`;
+  $("hT").innerHTML=""; for(const x of h.slice(0,200)){ const tr=document.createElement("tr"); for(const t of [(x.f===d?"":x.f+" ")+x.h,x.pedido,x.guia,x.fin+(x.fallas?": "+x.fallas:"")]){ const td=document.createElement("td"); td.textContent=t; tr.append(td); } $("hT").append(tr); } }
+$("bHist").onclick=()=>{ if(vivo) apagar(); pintarHist(); ver("hist"); }; $("bVolver").onclick=()=>ver("vInicio");
+$("bCopiar").onclick=async()=>{ const t=["FECHA\tHORA\tPEDIDO\tGUIA\tRESULTADO\tDECISION\tMOTIVO\tFALLAS\tREVISO",...historial().map(x=>[x.f,x.h,x.pedido,x.guia,ET[x.est],x.fin,x.motivo,x.fallas,x.quien].join("\t"))].join("\n");
+  try{ await navigator.clipboard.writeText(t); $("bCopiar").textContent="Copiado"; }catch(e){ $("bCopiar").textContent="No se pudo copiar"; } setTimeout(()=>$("bCopiar").textContent="Copiar para Excel",2000); };
+$("bCam").onclick=abrir; $("bCerrar").onclick=apagar; $("bFoto").onclick=$("bFoto2").onclick=()=>$("archivo").click();
+$("archivo").onchange=e=>{ foto(e.target.files[0]); e.target.value=""; };
+try{ $("quien").value=localStorage.getItem("vrg_quien")||""; }catch(e){} $("quien").onchange=()=>{ try{ localStorage.setItem("vrg_quien",$("quien").value.trim()); }catch(e){} };
+Promise.all([trabajador(),trabajador2()]).then(()=>$("motor").textContent="Listo para leer.",()=>{ _w=_w2=null; $("motor").textContent="No cargó el lector. Revisa el internet y recarga la página."; });
+</script>
+</body>
+</html>
