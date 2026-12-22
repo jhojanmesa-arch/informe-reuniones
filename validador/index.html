@@ -28,7 +28,7 @@ button:disabled{opacity:.5}
 .campo{padding:12px 0;border-bottom:1px solid var(--linea)}.campo:last-child{border:0}
 .campo b{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}
 .par{display:grid;grid-template-columns:62px 1fr;gap:2px 8px;font-size:15px;overflow-wrap:anywhere}.par span:nth-child(odd){color:var(--suave)}
-.et{font-size:13px;border-radius:6px;padding:2px 8px;color:#fff;white-space:nowrap}.et.ok{background:var(--ok)}.et.mal{background:var(--mal)}.et.duda{background:var(--duda)}
+.et{font-size:13px;border-radius:6px;padding:2px 8px;color:#fff;white-space:nowrap}.et.ok{background:var(--ok)}.et.mal{background:var(--mal)}.et.duda{background:var(--duda)}.et.na{background:#4a5866}
 .recorte{width:100%;border-radius:8px;margin-top:8px;display:block;background:#fff}
 label{display:block;color:var(--suave);font-size:14px;margin-bottom:4px}
 input[type=text]{width:100%;font:inherit;color:var(--texto);background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:12px}
@@ -254,7 +254,8 @@ function comparar(r,g,pedido,guia){
   // 3. Teléfono
   const a=cel(r.tel),b=cel(g.tel), raro=a&&a.length!==10?`El del rótulo tiene ${a.length} dígitos; deberían ser 10.`:"";
   if(!g.tel) pone("Teléfono","duda",r.tel||"no se leyó","no se leyó",raro);
-  else if(g.tel.length<7) pone("Teléfono","mal",r.tel||"no se leyó",g.tel,("La guía no tiene un teléfono válido: el mensajero no podría llamar al cliente. "+raro).trim());
+  // En las guías de Coordinadora es normal que salga TEL 1 (el real va en su sistema): no se compara
+  else if(g.tel.length<7) pone("Teléfono",raro?"duda":"na",r.tel||"no se leyó",g.tel,raro||"Es normal que la guía salga con 1. No se compara.");
   else if(!r.tel) pone("Teléfono","duda","no se leyó",g.tel);
   else { const d=lev(a,b); pone("Teléfono",d===0&&!raro?"ok":d<=2?"duda":"mal",r.tel,g.tel,d&&d<=2?"Cambian uno o dos números: compáralo a ojo.":raro); }
   // 4 y 5. Nombre y dirección solo avisan: suelen venir abreviados
@@ -277,7 +278,7 @@ async function analizar(c,cods){
   return {pedido:k.r.pedido,guia,r,g,...comparar(r,g,k.r.pedido,guia)};
 }
 /** Junta lecturas de varias imágenes de la misma caja: completa lo que faltó. */
-function juntar(a,b){ if(!a||a.pedido!==b.pedido||a.guia!==b.guia) return b; const peso={ok:2,mal:1,duda:0};
+function juntar(a,b){ if(!a||a.pedido!==b.pedido||a.guia!==b.guia) return b; const peso={ok:3,mal:2,na:1,duda:0};
   const campos=b.campos.map(x=>{ const y=a.campos.find(z=>z.campo===x.campo); return y&&peso[y.est]>peso[x.est]?y:x; });
   return {...b,campos,est:campos.some(x=>x.est==="mal")?"mal":campos.some(x=>x.est==="duda")?"duda":"ok"}; }
 
@@ -291,13 +292,13 @@ const $=i=>document.getElementById(i), ver=v=>["vInicio","vCam","vRes","hist"].f
 let flujo=null,vivo=false,actual=null,ultima="",audio,espera;
 function pitar(est){ try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume();
   (est==="ok"?[[1200,0,.18]]:est==="mal"?[[220,0,.3],[220,.4,.3],[220,.8,.3]]:[[600,0,.15],[600,.25,.15]]).forEach(([f,t,d])=>{ const o=audio.createOscillator(),g=audio.createGain(); o.type=est==="mal"?"square":"sine"; o.frequency.value=f; g.gain.value=.25; o.connect(g).connect(audio.destination); o.start(audio.currentTime+t); o.stop(audio.currentTime+t+d); }); navigator.vibrate&&navigator.vibrate(est==="ok"?80:[200,100,200]); }catch(e){} }
-const TIT={ok:"Coincide",mal:"No despachar",duda:"Revisar a ojo"}, ET={ok:"Coincide",mal:"No coincide",duda:"Revisar"};
+const TIT={ok:"Coincide",mal:"No despachar",duda:"Revisar a ojo"}, ET={ok:"Coincide",mal:"No coincide",duda:"Revisar",na:"No se compara"};
 function boton(t,f,pri){ const b=document.createElement("button"); b.textContent=t; if(pri) b.className="pri"; b.onclick=f; return b; }
 function mostrar(x){
   actual=x; ultima=x.pedido+"|"+x.guia; ver("vRes"); pitar(x.est); $("res").className=x.est; $("rT").textContent=TIT[x.est];
   const lista=x.campos.filter(k=>k.est===(x.est==="mal"?"mal":"duda")).map(k=>k.campo.toLowerCase());
   $("rP").textContent=`Pedido ${x.pedido}, guía ${x.guia}. `+(x.est==="ok"?"El rótulo y la guía son del mismo pedido.":(x.est==="mal"?"No coincide: ":"Falta confirmar: ")+lista.join(", ")+".");
-  $("campos").innerHTML=""; const ord={mal:0,duda:1,ok:2};
+  $("campos").innerHTML=""; const ord={mal:0,duda:1,na:2,ok:3};
   for(const k of [...x.campos].sort((a,b)=>ord[a.est]-ord[b.est])){ const d=document.createElement("div"); d.className="campo";
     const b=document.createElement("b"),e=document.createElement("span"); b.append(k.campo); e.className="et "+k.est; e.textContent=ET[k.est]; b.append(e);
     const p=document.createElement("div"); p.className="par"; for(const t of ["Rótulo",k.ro,"Guía",k.gu]){ const s=document.createElement("span"); s.textContent=t; p.append(s); }
@@ -311,7 +312,7 @@ function mostrar(x){
     A.append(boton("Leer otra vez",()=>{ultima="";seguir();})); }
 }
 function motivos(){ const A=$("acc"); A.innerHTML=""; for(const m of ["Ya se corrigió a mano","Lo autorizó el líder","El sistema leyó mal"]) A.append(boton(m,()=>{cerrar("DESPACHADO CON ALERTA",m);seguir();})); }
-function cerrar(fin,motivo){ const x=actual,t=hoy(); anotar({f:t.f,h:t.h,pedido:x.pedido,guia:x.guia,est:x.est,fin,motivo,fallas:x.campos.filter(k=>k.est!=="ok").map(k=>k.campo+(k.est==="mal"?" (no coincide)":" (revisar)")).join(", "),quien:$("quien").value.trim()}); }
+function cerrar(fin,motivo){ const x=actual,t=hoy(); anotar({f:t.f,h:t.h,pedido:x.pedido,guia:x.guia,est:x.est,fin,motivo,fallas:x.campos.filter(k=>k.est==="mal"||k.est==="duda").map(k=>k.campo+(k.est==="mal"?" (no coincide)":" (revisar)")).join(", "),quien:$("quien").value.trim()}); }
 function seguir(){ clearTimeout(espera); if(vivo){ ver("vCam"); ciclo(); } else ver("vInicio"); }
 
 async function abrir(){ try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume(); }catch(e){}
