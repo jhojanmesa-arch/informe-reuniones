@@ -4,69 +4,84 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#faf6f3">
 <title>Validador rótulo y guía</title>
 <style>
-:root{--fondo:#11161c;--panel:#1b232c;--linea:#33404d;--texto:#f3f6f8;--suave:#a9b7c4;--ok:#0f7a43;--mal:#b3261e;--duda:#8a5a00;--accion:#2f6fed}
+:root{--fondo:#faf6f3;--panel:#fff;--linea:#eadfd9;--texto:#2e2529;--suave:#75676d;--ok:#23804f;--mal:#bf3340;--duda:#9a6200;--accion:#93395c;--rosa:#f6e6ea}
 *{box-sizing:border-box}
-body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
-main{max-width:720px;margin:0 auto;padding:12px 16px 32px}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
-h1{font-size:18px;margin:0}
-button{font:inherit;font-weight:600;color:var(--texto);background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:12px 16px;min-height:48px;cursor:pointer}
+body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 20px calc(32px + env(safe-area-inset-bottom))}
+h1{font-size:26px;line-height:1.2;margin:8px 0 10px;text-wrap:balance}h2{font-size:19px;margin:24px 0 8px}
+p{margin:0 0 14px}
+button{font:inherit;font-weight:600;color:var(--accion);background:var(--panel);border:1px solid var(--linea);border-radius:999px;padding:12px 20px;min-height:48px;cursor:pointer}
 button.pri{background:var(--accion);border-color:var(--accion);color:#fff}
-button:focus-visible,input:focus-visible{outline:3px solid #8db4ff;outline-offset:2px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #d58fab;outline-offset:2px}
 button:disabled{opacity:.5}
-.fila{display:flex;gap:10px;flex-wrap:wrap}.fila>button{flex:1 1 140px}
-#visor{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;margin-bottom:12px}
-#visor video{width:100%;height:100%;object-fit:contain;display:block}
-#guiaTxt{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.72);padding:10px 14px;font-weight:600;text-align:center}
-#res{border-radius:14px;padding:18px;margin-bottom:12px;color:#fff}
-#res.ok{background:var(--ok)}#res.mal{background:var(--mal)}#res.duda{background:var(--duda)}
-#res h2{font-size:34px;line-height:1.1;margin:0 0 6px}
-#res p{margin:0 0 8px}
-#campos{background:var(--panel);border-radius:14px;padding:4px 14px;margin-bottom:12px}
-.campo{padding:12px 0;border-bottom:1px solid var(--linea)}.campo:last-child{border:0}
-.campo b{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}
-.par{display:grid;grid-template-columns:62px 1fr;gap:2px 8px;font-size:15px;overflow-wrap:anywhere}.par span:nth-child(odd){color:var(--suave)}
-.et{font-size:13px;border-radius:6px;padding:2px 8px;color:#fff;white-space:nowrap}.et.ok{background:var(--ok)}.et.mal{background:var(--mal)}.et.duda{background:var(--duda)}.et.na{background:#4a5866}
-.recorte{width:100%;border-radius:8px;margin-top:8px;display:block;background:#fff}
+.fila{display:flex;gap:10px;flex-wrap:wrap}.fila>button{flex:1 1 150px}
+.grande{width:100%;min-height:60px;font-size:19px;margin-bottom:10px}
 label{display:block;color:var(--suave);font-size:14px;margin-bottom:4px}
-input[type=text]{width:100%;font:inherit;color:var(--texto);background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:12px}
-#hist table{width:100%;border-collapse:collapse;font-size:14px}#hist td,#hist th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--linea);vertical-align:top}
+input[type=text]{width:100%;font:inherit;color:var(--texto);background:var(--panel);border:1px solid var(--linea);border-radius:14px;padding:13px 14px}
 .nota{color:var(--suave);font-size:14px}
 [hidden]{display:none!important}
+/* cámara */
+#vCam{position:fixed;inset:0;z-index:5;background:#000;color:#fff;overflow:hidden}
+#video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#barra{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px}
+#barra button{background:rgba(30,22,26,.72);color:#fff;border:0;padding:10px 16px}
+#cuenta{flex:1;text-align:center;font-weight:600;text-shadow:0 1px 4px #000}
+#guiaTxt{position:absolute;left:14px;right:14px;bottom:calc(20px + env(safe-area-inset-bottom));background:rgba(30,22,26,.78);border-radius:18px;padding:13px 16px;text-align:center;font-weight:600}
+#aviso{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;pointer-events:none;background:rgba(18,44,30,.45)}
+.circulo{width:148px;height:148px;border-radius:50%;background:var(--ok);display:grid;place-items:center;animation:entra .28s ease-out}
+.circulo svg{width:84px;height:84px;fill:none;stroke:#fff;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.circulo path{stroke-dasharray:120;animation:traza .35s .12s ease-out backwards}
+#aviso b{font-size:34px;line-height:1.1;text-shadow:0 1px 6px rgba(0,0,0,.6)}#aviso span{font-size:19px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+@keyframes entra{from{transform:scale(.5);opacity:0}}@keyframes traza{from{stroke-dashoffset:120}}
+#hoja{position:absolute;left:0;right:0;bottom:0;max-height:56%;overflow:auto;background:var(--fondo);color:var(--texto);border-radius:24px 24px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));animation:sube .22s ease-out}
+@keyframes sube{from{transform:translateY(40%);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+/* resultado */
+.tit{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.tit i{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--duda)}.tit.mal i{background:var(--mal)}.tit.ok i{background:var(--ok)}
+.tit svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+.tit b{font-size:25px;line-height:1.1;display:block}.tit.mal b{color:var(--mal)}.tit.duda b{color:var(--duda)}.tit.ok b{color:var(--ok)}
+.grupo{font-weight:700;margin:14px 0 2px}.grupo.mal{color:var(--mal)}.grupo.duda{color:var(--duda)}.grupo.ok{color:var(--ok)}
+.campo{padding:9px 0;border-bottom:1px solid var(--linea)}.campo:last-child{border:0}
+.par{display:grid;grid-template-columns:58px 1fr;gap:1px 8px;font-size:15px;overflow-wrap:anywhere}.par span:nth-child(odd){color:var(--suave)}
+.recorte{width:100%;border-radius:10px;margin-top:8px;display:block;border:1px solid var(--linea)}
+/* lista */
+.caja{background:var(--panel);border:1px solid var(--linea);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+.caja summary{cursor:pointer;min-height:44px}.caja .fila,.caja .tit{margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px 6px;border-bottom:1px solid var(--linea);vertical-align:top}
 </style>
 </head>
 <body>
-<main>
-<header><h1>Validador rótulo y guía</h1><button id="bHist">Historial</button></header>
-
-<section id="vInicio">
-  <p>Enfoca el rótulo de ANI-K y la guía de Coordinadora de la misma caja, juntos en la imagen. El sistema compara y avisa solo.</p>
+<main id="vInicio">
+  <h1>Validador de rótulo y guía</h1>
+  <p>Pasa las cajas una tras otra. Enfoca juntos el rótulo de ANI-K y la guía de Coordinadora; el celular avisa y puedes seguir con la siguiente.</p>
   <p><label for="quien">¿Quién revisa?</label><input type="text" id="quien" autocomplete="off" placeholder="Nombre"></p>
-  <div class="fila"><button class="pri" id="bCam">Abrir cámara</button><button id="bFoto">Tomar una foto</button></div>
-  <p class="nota" id="motor" role="status">Cargando el lector…</p>
-  <p class="nota">Las fotos se leen en este equipo y no se envían ni se guardan. Solo sirve para guías de Coordinadora.</p>
-</section>
+  <button class="pri grande" id="bCam">Empezar a leer</button>
+  <div class="fila"><button id="bLista">Por revisar</button><button id="bFoto">Leer una foto</button></div>
+  <p class="nota" id="motor" role="status" style="margin-top:16px">Cargando el lector…</p>
+  <p class="nota">Las fotos se leen en este celular: no se envían ni se guardan.</p>
+</main>
 
 <section id="vCam" hidden>
-  <div id="visor"><video id="video" playsinline muted autoplay></video><div id="guiaTxt" role="status"></div></div>
-  <div class="fila"><button id="bFoto2">Tomar una foto</button><button id="bCerrar">Cerrar cámara</button></div>
+  <video id="video" playsinline muted autoplay></video>
+  <div id="guiaTxt"></div>
+  <div id="aviso" hidden><div class="circulo"><svg viewBox="0 0 100 100"><path d="M22 53 42 72 79 31"/></svg></div><b>Validado</b><span id="avisoP"></span></div>
+  <div id="hoja" hidden></div>
+  <div id="barra"><button id="bCerrar">Terminar</button><span id="cuenta"></span><button id="bLista2">Por revisar</button></div>
+  <div id="voz" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
 </section>
 
-<section id="vRes" hidden>
-  <div id="res" role="alert"><h2 id="rT"></h2><p id="rP"></p></div>
-  <div id="campos"></div>
-  <div class="fila" id="acc"></div>
-</section>
-
-<section id="hist" hidden>
-  <p id="hSum"></p>
-  <div class="fila" style="margin-bottom:12px"><button id="bCopiar">Copiar para Excel</button><button id="bVolver">Volver</button></div>
+<main id="vLista" hidden>
+  <h1>Cajas leídas</h1><p id="hSum"></p>
+  <div class="fila"><button class="pri" id="bSeguir">Seguir leyendo</button><button id="bVolver">Inicio</button></div>
+  <h2>Por revisar</h2><div id="pend"></div>
+  <h2>Historial</h2><p><button id="bCopiar">Copiar para Excel</button></p>
   <div style="overflow-x:auto"><table><thead><tr><th>Hora</th><th>Pedido</th><th>Guía</th><th>Resultado</th></tr></thead><tbody id="hT"></tbody></table></div>
-</section>
-<input type="file" id="archivo" accept="image/*" capture="environment" hidden>
 </main>
+<input type="file" id="archivo" accept="image/*" capture="environment" hidden>
 
 <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.0/dist/iife/reader/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
@@ -142,7 +157,9 @@ function franja(c,b,xa,xb,r1,r2,f0,f1,limpiar){ const w=c.width,h=c.height,W=xb-
 let _w; const trabajador=()=>_w=_w||Tesseract.createWorker("spa");
 let _w2; const trabajador2=()=>_w2=_w2||Tesseract.createWorker("eng");
 const achica=(c,e)=>{ const o=document.createElement("canvas"); o.width=Math.round(c.width*e); o.height=Math.round(c.height*e); const g=o.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(c,0,0,o.width,o.height); return o; };
-async function ocr(c,psm,otro){ const w=await (otro?trabajador2():trabajador()); await w.setParameters({tessedit_pageseg_mode:String(psm)}); return (await w.recognize(c)).data.text; }
+const _fila=[Promise.resolve(),Promise.resolve()];
+/** Cada lector atiende de a una; los dos trabajan en paralelo. */
+function ocr(c,psm,otro){ const i=otro?1:0, t=_fila[i].then(async()=>{ const w=await (otro?trabajador2():trabajador()); await w.setParameters({tessedit_pageseg_mode:String(psm)}); return (await w.recognize(c)).data.text; }); _fila[i]=t.catch(()=>{}); return t; }
 
 /** Pedido escrito en "Ref:". Se ancla al número de guía, que ya se conoce por el código. */
 function refDe(txt){ const l=norm(txt).split("\n").find(x=>/R[EF0-9]{1,2}[F:;.]/.test(x)||/5\d{9,}/.test(digitos(x))); if(!l) return null;
@@ -157,8 +174,10 @@ async function leerGuia(c,g,pedido){
   if(k<0) return o;
   const R1=a0(rr[k-1]),R2=a0(rr[k]),R3=a0(rr[k+1]),fin=Math.round(4.0*px);
   o.img=franja(s,b,x0,Math.round(2.4*px),R2,R3,.6,1,false);
-  for(const [f0,l] of [[.62,true],[.66,true],[.62,false]]){ const r=refDe(await ocr(franja(s,b,x0,Math.round(2.4*px),R2,R3,f0,1,l),7)); if(r) o.refs.push(r); }
-  for(const [e,l] of [[.4,false],[.75,true],[1,false]]){ const r=refDe(await ocr(achica(franja(s,b,x0,Math.round(2.4*px),R2,R3,.62,1,l),e),7,true)); if(r) o.refs.push(r); }
+  // Para antes si dos lecturas ya dieron el pedido esperado y ninguna lo contradice
+  const basta=()=>o.refs.filter(x=>alfa(x)===alfa(pedido)).length>=2&&o.refs.every(x=>alfa(x)===alfa(pedido));
+  for(const [e,l] of [[.4,false],[.75,true],[1,false]]){ if(basta()) break; const r=refDe(await ocr(achica(franja(s,b,x0,Math.round(2.4*px),R2,R3,.62,1,l),e),7,true)); if(r) o.refs.push(r); }
+  for(const [f0,l] of [[.62,true],[.66,true],[.62,false]]){ if(basta()) break; const r=refDe(await ocr(franja(s,b,x0,Math.round(2.4*px),R2,R3,f0,1,l),7)); if(r) o.refs.push(r); }
   try{ await fuentes(); const cv=franja(s,b,x0,Math.round(2.4*px),R2,R3,.62,1,false); o.cot=cotejarRef(cv,g.guia+"."+g.unidad,pedido,cv.height-29); }catch(e){}
   const t=await ocr(franja(s,b,x0,fin,R1,R2,.02,1,true),6); o.texto=t;
   const ls=t.split("\n").map(x=>x.trim()).filter(Boolean), iP=ls.findIndex(x=>/P[AR4]{1,2}[RA]?A?\s*[:;.]/i.test(x)), iC=ls.findIndex((x,i)=>i>iP&&/\([A-ZÑ.\s]{2,6}[)\]}J1]?\s*T?E?L?/i.test(x)&&/T.{0,2}L|FECHA/i.test(x));
@@ -263,18 +282,16 @@ function comparar(r,g,pedido,guia){
   const sD=Math.max(parecido(g.dir,r.dir),parecido(r.dir,g.dir)); pone("Dirección",g.dir&&r.dir&&sD>=.55?"ok":"duda",r.dir||"no se leyó",g.dir||"no se leyó");
   if(r.pago==="CONTRAENTREGA") pone("Forma de pago","duda","CONTRAENTREGA","no se puede leer","Mira que la guía también haya salido contraentrega.");
   // 6. Guía ya usada con otro pedido
-  const otro=historial().find(h=>h.guia===guia&&alfa(h.pedido)!==alfa(pedido)&&h.fin!=="CORREGIR"); if(otro) pone("Guía repetida","duda",pedido,otro.pedido,"Esta guía ya pasó hoy o antes con otro pedido. Solo está bien si van juntos.");
+  const otro=historial().find(h=>h.guia===guia&&alfa(h.pedido)!==alfa(pedido)&&/^OK/.test(h.fin)); if(otro) pone("Guía repetida","duda",pedido,otro.pedido,"Esta guía ya pasó hoy o antes con otro pedido. Solo está bien si van juntos.");
   const est=C.some(x=>x.est==="mal")?"mal":C.some(x=>x.est==="duda")?"duda":"ok";
   return {est,campos:C};
 }
+function falta(k){ return k.nG>1||k.nR>1?"Se ven dos cajas. Enfoca solo una.":!k.r&&!k.hayG?"Enfoca el rótulo y la guía juntos.":!k.r?"Falta el rótulo: que se vea su código QR.":!k.g?"Falta la guía: que se vea su código QR.":""; }
 /** Analiza una imagen. Exige rótulo y guía en la MISMA imagen para no mezclar cajas. */
 async function analizar(c,cods){
   const k=clasificar(cods||await leerCodigos(c));
-  if(k.nG>1||k.nR>1) return {falta:"Se ven dos cajas. Enfoca solo una."};
-  if(!k.r&&!k.hayG) return {falta:"Enfoca el rótulo y la guía juntos."};
-  if(!k.r) return {falta:"Falta el rótulo: que se vea su código QR."};
-  if(!k.g) return {falta:"Falta la guía: que se vea su código QR."};
-  const g=await leerGuia(c,k.g,k.r.pedido), r=await leerRotulo(c,k.r), guia=k.g.guia+"."+k.g.unidad;
+  const f=falta(k); if(f) return {falta:f};
+  const [g,r]=await Promise.all([leerGuia(c,k.g,k.r.pedido),leerRotulo(c,k.r)]), guia=k.g.guia+"."+k.g.unidad;
   return {pedido:k.r.pedido,guia,r,g,...comparar(r,g,k.r.pedido,guia)};
 }
 /** Junta lecturas de varias imágenes de la misma caja: completa lo que faltó. */
@@ -284,72 +301,81 @@ function juntar(a,b){ if(!a||a.pedido!==b.pedido||a.guia!==b.guia) return b; con
 
 /* ============ HISTORIAL (solo pedido, guía y resultado; sin datos del cliente) ============ */
 let _mem=[]; function historial(){ try{ return JSON.parse(localStorage.getItem("vrg_hist")||"[]"); }catch(e){ return _mem; } }
-function anotar(x){ const h=historial(); h.unshift(x); _mem=h.slice(0,3000); try{ localStorage.setItem("vrg_hist",JSON.stringify(_mem)); }catch(e){} }
+function guardar(h){ _mem=h.slice(0,3000); try{ localStorage.setItem("vrg_hist",JSON.stringify(_mem)); }catch(e){} }
 const hoy=()=>{ const d=new Date(),p=n=>String(n).padStart(2,"0"); return {f:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`,h:`${p(d.getHours())}:${p(d.getMinutes())}`}; };
+const detalles=new Map(); // datos completos: solo en memoria, se borran al cerrar la página
+/** Guarda el resultado. Lo que no quedó en verde entra a la lista por revisar. */
+function registrar(x){ const t=hoy(),id=Date.now()+"-"+Math.random().toString(36).slice(2,7); detalles.set(id,x);
+  const h=historial().filter(y=>!(y.fin==="PENDIENTE"&&y.pedido===x.pedido&&y.guia===x.guia)); // una nueva lectura reemplaza la pendiente
+  h.unshift({id,f:t.f,h:t.h,pedido:x.pedido,guia:x.guia,est:x.est,fin:x.est==="ok"?"OK":"PENDIENTE",motivo:"",fallas:x.campos.filter(k=>k.est==="mal"||k.est==="duda").map(k=>k.campo+(k.est==="mal"?" (no coincide)":" (revisar)")).join(", "),quien:$("quien").value.trim()});
+  guardar(h); contar(); }
+function resolver(y,fin,motivo){ const h=historial(),z=h.find(q=>q.id===y.id); if(z){ z.fin=fin; z.motivo=motivo||""; guardar(h); } contar(); pintarLista(); }
 
 /* ============ PANTALLA ============ */
-const $=i=>document.getElementById(i), ver=v=>["vInicio","vCam","vRes","hist"].forEach(i=>$(i).hidden=i!==v);
-let flujo=null,vivo=false,actual=null,ultima="",audio,espera;
+const $=i=>document.getElementById(i), ver=v=>["vInicio","vCam","vLista"].forEach(i=>$(i).hidden=i!==v), dormir=ms=>new Promise(r=>setTimeout(r,ms));
+const TIT={ok:"Validado",mal:"No despachar",duda:"Revisar"}, ET={ok:"Coincide",mal:"No coincide",duda:"Revisar"};
+const SVG={ok:"M22 53 42 72 79 31",mal:"M28 28 72 72M72 28 28 72",duda:"M50 22V58M50 78V79"};
+let flujo=null,vivo=false,audio,tAviso,tHoja=0,luz;
+const el=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; };
+function boton(t,f,pri){ const b=el("button",pri?"pri":"",t); b.onclick=f; return b; }
 function pitar(est){ try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume();
-  (est==="ok"?[[1200,0,.18]]:est==="mal"?[[220,0,.3],[220,.4,.3],[220,.8,.3]]:[[600,0,.15],[600,.25,.15]]).forEach(([f,t,d])=>{ const o=audio.createOscillator(),g=audio.createGain(); o.type=est==="mal"?"square":"sine"; o.frequency.value=f; g.gain.value=.25; o.connect(g).connect(audio.destination); o.start(audio.currentTime+t); o.stop(audio.currentTime+t+d); }); navigator.vibrate&&navigator.vibrate(est==="ok"?80:[200,100,200]); }catch(e){} }
-const TIT={ok:"Coincide",mal:"No despachar",duda:"Revisar a ojo"}, ET={ok:"Coincide",mal:"No coincide",duda:"Revisar",na:"No se compara"};
-function boton(t,f,pri){ const b=document.createElement("button"); b.textContent=t; if(pri) b.className="pri"; b.onclick=f; return b; }
-function mostrar(x){
-  actual=x; ultima=x.pedido+"|"+x.guia; ver("vRes"); pitar(x.est); $("res").className=x.est; $("rT").textContent=TIT[x.est];
-  const lista=x.campos.filter(k=>k.est===(x.est==="mal"?"mal":"duda")).map(k=>k.campo.toLowerCase());
-  $("rP").textContent=`Pedido ${x.pedido}, guía ${x.guia}. `+(x.est==="ok"?"El rótulo y la guía son del mismo pedido.":(x.est==="mal"?"No coincide: ":"Falta confirmar: ")+lista.join(", ")+".");
-  $("campos").innerHTML=""; const ord={mal:0,duda:1,na:2,ok:3};
-  for(const k of [...x.campos].sort((a,b)=>ord[a.est]-ord[b.est])){ const d=document.createElement("div"); d.className="campo";
-    const b=document.createElement("b"),e=document.createElement("span"); b.append(k.campo); e.className="et "+k.est; e.textContent=ET[k.est]; b.append(e);
-    const p=document.createElement("div"); p.className="par"; for(const t of ["Rótulo",k.ro,"Guía",k.gu]){ const s=document.createElement("span"); s.textContent=t; p.append(s); }
-    d.append(b,p); if(k.nota){ const n=document.createElement("div"); n.className="nota"; n.textContent=k.nota; d.append(n); }
-    if(k.img){ k.img.className="recorte"; d.append(k.img); } $("campos").append(d); }
-  const A=$("acc"); A.innerHTML=""; clearTimeout(espera);
-  if(x.est==="ok"){ cerrar("OK",""); A.append(boton("Siguiente caja",seguir,true)); if(vivo) espera=setTimeout(seguir,2500); }
-  else { A.append(boton("Está mal, corregir",()=>{cerrar("CORREGIR","");seguir();},true));
-    if(x.est==="duda") A.append(boton("Lo revisé y está bien",()=>{cerrar("OK A OJO","");seguir();}));
-    else A.append(boton("Despachar de todos modos",motivos));
-    A.append(boton("Leer otra vez",()=>{ultima="";seguir();})); }
-}
-function motivos(){ const A=$("acc"); A.innerHTML=""; for(const m of ["Ya se corrigió a mano","Lo autorizó el líder","El sistema leyó mal"]) A.append(boton(m,()=>{cerrar("DESPACHADO CON ALERTA",m);seguir();})); }
-function cerrar(fin,motivo){ const x=actual,t=hoy(); anotar({f:t.f,h:t.h,pedido:x.pedido,guia:x.guia,est:x.est,fin,motivo,fallas:x.campos.filter(k=>k.est==="mal"||k.est==="duda").map(k=>k.campo+(k.est==="mal"?" (no coincide)":" (revisar)")).join(", "),quien:$("quien").value.trim()}); }
-function seguir(){ clearTimeout(espera); if(vivo){ ver("vCam"); ciclo(); } else ver("vInicio"); }
+  (est==="ok"?[[1200,0,.15]]:est==="mal"?[[220,0,.25],[220,.33,.25],[220,.66,.25]]:[[600,0,.15],[600,.25,.15]]).forEach(([f,t,d])=>{ const o=audio.createOscillator(),g=audio.createGain(); o.type=est==="mal"?"square":"sine"; o.frequency.value=f; g.gain.value=.25; o.connect(g).connect(audio.destination); o.start(audio.currentTime+t); o.stop(audio.currentTime+t+d); }); if(navigator.vibrate) navigator.vibrate(est==="ok"?80:[200,100,200]); }catch(e){} }
+function contar(){ const d=hoy().f,h=historial(),H=h.filter(x=>x.f===d),p=h.filter(x=>x.fin==="PENDIENTE").length; $("cuenta").textContent=`Leídas: ${H.length}`; $("bLista").textContent=$("bLista2").textContent=`Por revisar: ${p}`; return {H,p}; }
 
+/** Ficha con lo que no coincide, lo que falta confirmar y lo que sí coincide. */
+function ficha(x){ const o=el("div"),t=el("div","tit "+x.est),i=el("i"); i.innerHTML=`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SVG[x.est]}"/></svg>`; const d=el("div"); d.append(el("b","",TIT[x.est]),el("span","",`Pedido ${x.pedido}, guía ${x.guia}`)); t.append(i,d); o.append(t);
+  for(const [e,n] of [["mal","No coincide"],["duda","Por confirmar"],["ok","Coincide"],["na","No se compara"]]){ const l=x.campos.filter(k=>k.est===e); if(!l.length) continue; o.append(el("div","grupo "+e,n));
+    for(const k of l){ const c=el("div","campo"); c.append(el("strong","",k.campo)); const p=el("div","par"); for(const s of ["Rótulo",k.ro,"Guía",k.gu]) p.append(el("span","",s)); c.append(p); if(k.nota) c.append(el("div","nota",k.nota)); if(k.img&&e!=="ok"){ k.img.className="recorte"; c.append(k.img); } o.append(c); } }
+  return o; }
+/** Avisa sin detener la lectura: el check se va solo; la ficha se quita al retirar la caja. */
+function avisar(x){ pitar(x.est); clearTimeout(tAviso); $("hoja").hidden=true; $("aviso").hidden=true; $("voz").textContent=`${TIT[x.est]}. Pedido ${x.pedido}`;
+  if(x.est==="ok"){ $("avisoP").textContent="Pedido "+x.pedido; void $("aviso").offsetWidth; $("aviso").hidden=false; tAviso=setTimeout(()=>$("aviso").hidden=true,1300); }
+  else { const h=$("hoja"); h.replaceChildren(ficha(x),el("p","nota","Quedó en Por revisar. Sigue con la próxima caja."),boton("Ocultar",()=>h.hidden=true)); h.hidden=false; h.scrollTop=0; tHoja=performance.now(); } }
+
+/* ============ BARRIDO ============ */
+const hechas=new Map(); let caja=null,girando=false;
+/** Solo la parte del video que se ve en pantalla: lo que no se ve no se lee. */
+function cuadro(v,c){ const W=v.videoWidth,H=v.videoHeight,a=(v.clientWidth||W)/(v.clientHeight||H); let w=W,h=H; if(W/H>a) w=Math.round(H*a); else h=Math.round(W/a); c.width=w; c.height=h; c.getContext("2d",{willReadFrequently:true}).drawImage(v,(W-w)/2,(H-h)/2,w,h,0,0,w,h); }
+function cerrarCaja(){ if(!caja) return; const x=caja.x; hechas.set(caja.key,{est:x.est,visto:performance.now()}); caja=null; registrar(x); avisar(x); }
+async function ciclo(){ if(girando) return; girando=true; const v=$("video"),c=document.createElement("canvas"),pon=t=>{ if($("guiaTxt").textContent!==t) $("guiaTxt").textContent=t; };
+  while(vivo){ try{ await dormir(80); if(!v.videoWidth||document.hidden) continue; cuadro(v,c);
+      const cods=await leerCodigos(c),k=clasificar(cods),f=falta(k),ya=performance.now(); if(!vivo) break;
+      if(f){ if(caja&&ya-caja.t>2500) cerrarCaja(); else if(!$("hoja").hidden&&ya-tHoja>3500) $("hoja").hidden=true; pon(f); continue; } // se fue sin terminar: queda por revisar, nunca se pierde
+      const key=k.r.pedido+"|"+k.g.guia+"."+k.g.unidad, h=hechas.get(key);
+      if(caja&&caja.key!==key) cerrarCaja();
+      if(h&&(h.est==="ok"||ya-h.visto<3000)){ h.visto=ya; pon(h.est==="ok"?"Ya validada. Pasa la siguiente.":"Ya leída, quedó por revisar. Pasa la siguiente."); continue; }
+      if(!caja){ caja={key,n:0,x:null,t:ya}; $("hoja").hidden=true; }
+      pon(`Leyendo ${k.r.pedido}…`); const x=await analizar(c,cods); if(!vivo) { caja.x=juntar(caja.x,x); break; }
+      caja.x=juntar(caja.x,x); caja.n++; caja.t=performance.now();
+      // El verde sale de una; una alerta se confirma con otra imagen
+      if(caja.x.est==="ok"||(caja.x.est==="mal"&&caja.n>=2)||caja.n>=4) cerrarCaja();
+    }catch(e){ pon("Falló la lectura: "+e.message); caja=caja&&caja.x?caja:null; await dormir(800); } }
+  girando=false; }
 async function abrir(){ try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume(); }catch(e){}
+  ver("vCam"); $("hoja").hidden=$("aviso").hidden=true; $("guiaTxt").textContent="Abriendo la cámara…"; contar();
+  try{ if($("vCam").requestFullscreen) $("vCam").requestFullscreen().catch(()=>{}); }catch(e){}
   try{ flujo=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:3840},height:{ideal:2160}}}); }
-  catch(e){ $("motor").textContent="No se pudo abrir la cámara. Da el permiso en el navegador o usa Tomar una foto."; return; }
-  $("video").srcObject=flujo; await $("video").play().catch(()=>{}); vivo=true; ultima=""; ver("vCam"); ciclo(); }
-function apagar(){ vivo=false; clearTimeout(espera); if(flujo) flujo.getTracks().forEach(t=>t.stop()); flujo=null; ver("vInicio"); }
-let girando=false;
-async function ciclo(){ if(girando) return; girando=true; const v=$("video"),c=document.createElement("canvas"); let ac=null,n=0,igual=0;
-  $("guiaTxt").textContent="Enfoca el rótulo y la guía juntos.";
-  try{ while(vivo&&!$("vCam").hidden){ await new Promise(r=>setTimeout(r,120)); if(!v.videoWidth) continue;
-    c.width=v.videoWidth; c.height=v.videoHeight; c.getContext("2d",{willReadFrequently:true}).drawImage(v,0,0);
-    const cods=await leerCodigos(c),k=clasificar(cods);
-    if(k.r&&k.g&&k.nG===1&&k.nR===1){
-      if(k.r.pedido+"|"+k.g.guia+"."+k.g.unidad===ultima){ $("guiaTxt").textContent="Esta caja ya se revisó. Pasa la siguiente."; continue; }
-      $("guiaTxt").textContent=`Pedido ${k.r.pedido}: leyendo, no la muevas…`; const x=await analizar(c,cods); if(x.falta) continue;
-      const mismo=ac&&ac.pedido===x.pedido&&ac.guia===x.guia; ac=juntar(ac,x); n=mismo?n+1:1;
-      // Verde sale de una; una alerta espera más imágenes antes de detener la caja
-      if(!vivo||$("vCam").hidden) break;
-      if(ac.est==="ok"||(ac.est==="mal"&&n>=2)||n>=4){ mostrar(ac); break; }
-    } else $("guiaTxt").textContent=(await analizar(c,cods)).falta||"Enfoca el rótulo y la guía juntos."; } }
-  catch(e){ $("guiaTxt").textContent="Falló la lectura: "+e.message; }
-  finally{ girando=false; } }
+  catch(e){ salir("vInicio"); $("motor").textContent="No se pudo abrir la cámara. Da el permiso en el navegador o usa Leer una foto."; return; }
+  $("video").srcObject=flujo; await $("video").play().catch(()=>{}); try{ luz=await navigator.wakeLock.request("screen"); }catch(e){} vivo=true; ciclo(); }
+function salir(v){ vivo=false; if(caja&&caja.x) cerrarCaja(); caja=null; if(flujo) flujo.getTracks().forEach(t=>t.stop()); flujo=null; if(luz){ luz.release().catch(()=>{}); luz=null; } if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); contar(); if(v==="vLista") pintarLista(); ver(v); scrollTo(0,0); }
 
 async function aCanvas(f){ const u=URL.createObjectURL(f),i=new Image(); i.src=u; await i.decode(); const e=Math.min(1,3200/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas"); c.width=i.naturalWidth*e; c.height=i.naturalHeight*e; c.getContext("2d",{willReadFrequently:true}).drawImage(i,0,0,c.width,c.height); URL.revokeObjectURL(u); return c; }
-async function foto(f){ if(!f) return; if(vivo) apagar(); ver("vInicio"); $("motor").textContent="Leyendo la foto…";
-  try{ const x=await analizar(await aCanvas(f)); if(x.falta){ $("motor").textContent=x.falta+" Toma la foto otra vez, de frente y sin brillo."; pitar("duda"); } else { $("motor").textContent="Listo para leer."; mostrar(x); } }
+async function foto(f){ if(!f) return; $("motor").textContent="Leyendo la foto…";
+  try{ const x=await analizar(await aCanvas(f)); if(x.falta){ $("motor").textContent=x.falta+" Toma la foto otra vez, de frente y sin brillo."; pitar("duda"); return; }
+    registrar(x); pitar(x.est); $("motor").textContent=x.est==="ok"?`Validado: pedido ${x.pedido}.`:"Listo para leer."; if(x.est!=="ok") salir("vLista"); }
   catch(e){ $("motor").textContent="No se pudo leer la foto: "+e.message; } }
 
-function pintarHist(){ const h=historial(),d=hoy().f,H=h.filter(x=>x.f===d); $("hSum").textContent=`Hoy: ${H.length} revisiones, ${H.filter(x=>x.est==="ok").length} coincidieron, ${H.filter(x=>x.fin==="CORREGIR").length} para corregir.`;
-  $("hT").innerHTML=""; for(const x of h.slice(0,200)){ const tr=document.createElement("tr"); for(const t of [(x.f===d?"":x.f+" ")+x.h,x.pedido,x.guia,x.fin+(x.fallas?": "+x.fallas:"")]){ const td=document.createElement("td"); td.textContent=t; tr.append(td); } $("hT").append(tr); } }
-$("bHist").onclick=()=>{ if(vivo) apagar(); pintarHist(); ver("hist"); }; $("bVolver").onclick=()=>ver("vInicio");
+function pintarLista(){ const {H}=contar(),h=historial(),d=hoy().f,P=h.filter(x=>x.fin==="PENDIENTE"); $("hSum").textContent=`Hoy: ${H.length} leídas, ${H.filter(x=>x.est==="ok").length} validadas.`;
+  $("pend").replaceChildren(); if(!P.length) $("pend").append(el("p","nota","No hay cajas por revisar."));
+  P.forEach((y,n)=>{ const c=el("details","caja"),s=el("summary"); c.open=n===0; s.append(el("strong","",`${TIT[y.est]}: ${y.pedido}`),el("div","nota",y.fallas)); c.append(s); const x=detalles.get(y.id); if(x) c.append(ficha(x)); else c.append(el("p","nota",`Guía ${y.guia}. El detalle ya no está: vuelve a leer la caja.`));
+    const f=el("div","fila"); f.append(boton("Se corrigió",()=>resolver(y,"CORREGIDA")),boton("Está bien",()=>resolver(y,"OK A OJO",y.est==="mal"?"El sistema leyó mal":"")),boton("Autorizó el líder",()=>resolver(y,"AUTORIZADA"))); c.append(f); $("pend").append(c); });
+  $("hT").replaceChildren(); for(const x of h.slice(0,200)){ const tr=el("tr"); for(const t of [(x.f===d?"":x.f+" ")+x.h,x.pedido,x.guia,(x.fin==="PENDIENTE"?"Por revisar":x.fin)+(x.fallas?": "+x.fallas:"")]) tr.append(el("td","",t)); $("hT").append(tr); } }
 $("bCopiar").onclick=async()=>{ const t=["FECHA\tHORA\tPEDIDO\tGUIA\tRESULTADO\tDECISION\tMOTIVO\tFALLAS\tREVISO",...historial().map(x=>[x.f,x.h,x.pedido,x.guia,ET[x.est],x.fin,x.motivo,x.fallas,x.quien].join("\t"))].join("\n");
   try{ await navigator.clipboard.writeText(t); $("bCopiar").textContent="Copiado"; }catch(e){ $("bCopiar").textContent="No se pudo copiar"; } setTimeout(()=>$("bCopiar").textContent="Copiar para Excel",2000); };
-$("bCam").onclick=abrir; $("bCerrar").onclick=apagar; $("bFoto").onclick=$("bFoto2").onclick=()=>$("archivo").click();
+$("bCam").onclick=$("bSeguir").onclick=abrir; $("bCerrar").onclick=()=>salir("vInicio"); $("bLista").onclick=$("bLista2").onclick=()=>salir("vLista"); $("bVolver").onclick=()=>salir("vInicio"); $("bFoto").onclick=()=>$("archivo").click();
 $("archivo").onchange=e=>{ foto(e.target.files[0]); e.target.value=""; };
 try{ $("quien").value=localStorage.getItem("vrg_quien")||""; }catch(e){} $("quien").onchange=()=>{ try{ localStorage.setItem("vrg_quien",$("quien").value.trim()); }catch(e){} };
+contar(); fuentes().catch(()=>{});
 Promise.all([trabajador(),trabajador2()]).then(()=>$("motor").textContent="Listo para leer.",()=>{ _w=_w2=null; $("motor").textContent="No cargó el lector. Revisa el internet y recarga la página."; });
 </script>
 </body>
